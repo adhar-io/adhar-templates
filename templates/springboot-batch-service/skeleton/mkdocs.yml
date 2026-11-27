@@ -3,3 +3,4 @@ site_description: ${{ values.description }}
 nav:
   - Home: index.md
   - Architecture: architecture.md
+  - Operations: operations.md

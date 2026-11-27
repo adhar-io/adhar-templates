@@ -8,6 +8,9 @@ business day, restartable from its last commit. The scaffold shows a
 partitioned chunk-oriented job, the Adhar Kit runner that starts it, and the
 Adhar Kit metrics, logging and exit-code contract that go with it.
 
+- [Architecture](architecture.md): how a run is composed, launched and restarted
+- [Operations](operations.md): running, stopping, backfilling and recovering it
+
 ## The platform path, or in-service?
 
 This repository is the **platform path**: every run is its own pod, which the

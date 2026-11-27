@@ -87,6 +87,43 @@ Adhar Kit's clustered Quartz scheduler, not as platform `BatchJob`s.
   the scheduler counts (`adhar_batch_scheduler_report_failures_total`): the
   service's ServiceAccount lacks the Role in `deploy/base/rbac.yaml`.
 
+### What the platform's batch operations cover here
+
+`adhar batch` and the Console's Batch actions act on a platform `BatchJob` and
+its runs. An in-service run is neither, so of the platform's batch operations
+only the schedule view applies:
+
+| Operation | For these jobs |
+| --- | --- |
+| `adhar batch schedules`, Console → Develop → Batch → Jobs | yes, read-only |
+| `adhar batch run`, `stop`, `resume`, `restart`, `hold`, `release` | no. From the service's own code: `BatchTriggers.fireNow` / `fireAt` start a run, and the kit's `BatchOperator` bean offers `stop`, `restart`, `abandon` and `recover` |
+| `adhar batch backfill` | no. Call `BatchTriggers.fireNow` once per business date; a date that completed is not run again |
+| `adhar batch abandon`, `recover` | no (they start a run of a `BatchJob`'s own pod). Another replica picks up a run whose replica died |
+| `adhar batch dlq --replay` | no. The refused payments stay in `batch.adhar_batch_dead_letter` for you to read and correct |
+| `dependsOn` | no. It is a field of a `BatchJob` |
+
+- **Calendars** work differently from a `BatchJob`. There, a run on a day that
+  is not a business day starts and exits 0 as `skipped` (`calendar`). Here a
+  trigger on the `weekdays` calendar never fires on an excluded day at all. A
+  trigger and its calendar must share one time zone, or the service does not
+  start. If you move the calendar to a mounted `calendar.yaml`
+  (`adhar.batch.quartz.calendars.weekdays.file`), it is re-read every five
+  minutes, and a broken edit keeps the previous version and is counted
+  (`adhar_batch_scheduler_calendar_failures_total`).
+- **Retention and the restart guard** belong to the runner of a `BatchJob`
+  pod. Nothing here deletes old Spring Batch metadata from schema `batch`, and
+  a restart after a release that renamed or removed a step is not refused
+  (`definition-changed`): let a failed day finish before you ship such a
+  change.
+- **Control totals** are part of the step, so they work here too: a step built
+  with `.controlTotals(...)` fails its run on a mismatch, which raises
+  `BatchInServiceRunFailed`.
+- **Not available:** remote chunking and lineage. Adhar Kit has no
+  remote-chunking runtime and emits no OpenLineage events.
+
+A job that operators must run, stop, restart, hold or backfill belongs in a
+platform `BatchJob` (the `springboot-batch-service` template).
+
 {%- endif %}
 ## Improving the scorecard
 

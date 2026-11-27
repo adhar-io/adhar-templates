@@ -74,7 +74,11 @@ runs the one job and exits:
 There is no web server and no endpoint. A run that is killed (OOM, a node
 drain) leaves its execution STARTED; the replacement pod of the same Job
 recovers it and restarts from the last commit. An execution another process
-left behind is reported as a duplicate — recover it with `adhar batch`.
+left behind is reported as a duplicate — recover it with `adhar batch recover`.
+
+Day-2 operations — stop and resume, restart, hold, backfill, recover and
+abandon, the dead-letter queue, calendars, dependencies and retention — are in
+[docs/operations.md](docs/operations.md).
 
 ## Local development
 
