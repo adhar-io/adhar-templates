@@ -27,6 +27,9 @@ spec:
     - ./templates/quarkus-web-service/template.yaml
     - ./templates/springboot-hexagon-service/template.yaml
     - ./templates/springboot-gateway-service/template.yaml
+    # ── Batch jobs (platform BatchJob API) ──
+    - ./templates/springboot-batch-service/template.yaml
+    - ./templates/springboot-batch-partitioned/template.yaml
     - ./templates/angular-spa-app/template.yaml
     - ./templates/tanstack-start-fullstack-app/template.yaml
     # ── AI agents (isolated AgentWorkload + gateway identity) ──

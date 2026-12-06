@@ -10,7 +10,7 @@
 [![Backstage Software Templates](https://img.shields.io/badge/Backstage-Software%20Templates-9BF0E1?logo=backstage&logoColor=white)](https://backstage.io/docs/features/software-templates/)
 [![GitOps: Argo CD](https://img.shields.io/badge/GitOps-Argo%20CD-EF7B4D?logo=argo&logoColor=white)](https://argo-cd.readthedocs.io/)
 [![Supply chain: signed](https://img.shields.io/badge/supply%20chain-cosign%20%2B%20kyverno-3B82F6)](#the-secure-supply-chain)
-[![Control plane: Crossplane](https://img.shields.io/badge/control%20plane-Crossplane-8B5CF6)](https://www.crossplane.io/)
+[![Control plane: Crossplane](https://img.shields.io/badge/control%20plane-Crossplane-8B5CF6?logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPHN2ZyBmaWxsPSIjZmZmIiB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA5MDAgOTAwIj48cGF0aCBkPSJNNDcxLjIyMjg4LDY2OS43MTc4OVY3OTAuNDU2MDhjMCwxNi44MjQxOS0xMC45NTU5LDMwLjUyNjA4LTI0LjQwNjkxLDMwLjUyNjA4LTEzLjQ2NDkyLDAtMjQuNDA2OTItMTMuNjg3OTQtMjQuNDA2OTItMzAuNTI2MDhWNjY5LjcxNzg5aDQ4LjgxMzgzTTQ5My41ODA3NSw2NDcuMzZINDAwLjAzNzI0Vjc5MC40NTYwOGMwLDI5LjIxNTgzLDIwLjkzNjEyLDUyLjg4Mzk1LDQ2Ljc2NDc4LDUyLjg4Mzk1LDI1Ljg0MjYxLDAsNDYuNzY0NzctMjMuNjY4MTIsNDYuNzY0NzctNTIuODgzOTVWNjQ3LjM2WiIvPjxwYXRoIGQ9Ik01ODguNTYsMTU0LjA3ODUzYTE2My4yODM0MywxNjMuMjgzNDMsMCwwLDEsMjUuODI4NzEsODEuNDE2NzRjLjExMTUzLDIuNTM2ODguMTgxMjEsNS4xMjk0OC4xODEyMSw3LjcwODE4LDAsMi41MzY4OC0uMDY5NjgsNS4xNzEzMS0uMTk1MTcsNy44NjE1bC0uMDU1NzIsMS4xMDExNi4wNTU3MiwxLjEwMTE2Yy4wNDE4Ni42NDExOS4wODM2MywxLjI2ODQ0LjEyNTQ5LDEuOTA5NjEuMDU1NzMuODY0Mi4xMjU0OSwxLjY4NjYxLjEyNTQ5LDIuMTc0NDZ2ODcuNjg5MjJMMzIzLjczNiw2MzUuOTMwMTJhODUuMjk5NjEsODUuMjk5NjEsMCwwLDEtNDAuMTk5NTktNzIuMzk4MzFWNDU5LjEwMkw1ODguNTYsMTU0LjA3ODUzbTIuMjk5OS0zMi4wNDUzOUwyNjIuNTAyNzMsNDUwLjQwNDI1VjU2My41NDU4YzAsNDMuOTYzMSwyNy4wMTM0Nyw4MS45MTg1Myw2NS4yNDc2OCw5OC4xMDE1NEw2MzUuNjQ1MzQsMzUzLjc1MjM5VjI1Ny4zNjUzM2MwLTEuNzg0MTctLjE4MTIyLTMuNTEyNTktLjI3ODgtNS4yNjg4OC4xMzkzNi0yLjk1NS4yMjMtNS45MTAwNy4yMjMtOC44OTNxMC00LjM2OTgyLS4xOTUxNy04LjY3YTE4NS42MTU5MiwxODUuNjE1OTIsMCwwLDAtNDQuNTM0NDctMTEyLjUwMDM3WiIvPjxwYXRoIGQ9Ik00NDkuMDQ2MTksNTYuNjZjLTEwMC4xMjI2NCwwLTE4MS44MzIwOSw3OC44NjU5NC0xODYuMzQ4MywxNzcuODczNDlxLS4xODgxNiw0LjMwNzEtLjE5NTE2LDguNjdjMCwzLjE5Mi4wNjk2Nyw2LjM1NjEuMjM3LDkuNTA2MjktLjA2OTY4LDEuNTYxMTUtLjIzNywzLjA4MDUtLjIzNyw0LjY1NTU3VjQ1MC4zMjA1OEw1OTAuODMyLDEyMS45OTEzMkExODYuMTMyNjcsMTg2LjEzMjY3LDAsMCwwLDQ0OS4wNDYxOSw1Ni42NloiLz48cGF0aCBkPSJNMzY4Ljk1MzYxLDY2OS45OTY2NEg1MjkuMTgwNWM1OC41NTcwNiwwLDEwNi40NjQ4NC00Ny45MDc3NywxMDYuNDY0ODQtMTA2LjQ1MDg4VjM1My4wNDE0OEwzMjcuMjYyNTUsNjYxLjQyNDI3QTEwNS40MzIyNywxMDUuNDMyMjcsMCwwLDAsMzY4Ljk1MzYxLDY2OS45OTY2NFoiLz48L3N2Zz4%3D&logoColor=white)](https://www.crossplane.io/)
 [![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue)](#license)
 
 </div>
@@ -44,6 +44,10 @@ the platform:
   PodDisruptionBudget, optional autoscaling, a k6 load test and automated
   chaos experiments, so the service starts with a scorecard score instead of
   earning one later.
+- ⏱️ **Batch jobs as a platform workload.** The batch templates declare a
+  `BatchJob` once in Git; the platform runs it on a schedule or on demand,
+  restarts a failed run from its last commit, and alerts on failed, late,
+  stuck and OOM-killed runs.
 - 🌐 **Frontends that editors and translators can change.** The React,
   Angular and TanStack Start apps load their texts from Tolgee, can read
   content from the platform's Strapi CMS, and report real-user monitoring and
@@ -60,9 +64,9 @@ tree with `dev`, `test` and `prod` overlays) and an Argo CD Application.
 
 | Template | Stack | Backing services | Highlights |
 |---|---|---|---|
-| [`springboot-web-service`](templates/springboot-web-service) | Java 25 · Spring Boot 4 · Adhar Kit | Postgres · Valkey · Kafka (each optional) | ⭐ Recommended Java golden path, Keycloak JWT auth, `compose.yaml` for local dev |
-| [`springboot-batch-service`](templates/springboot-batch-service) | Java 25 · Spring Batch 5 · Adhar Kit | Postgres (optional) | Enterprise batch jobs, cron execution, sample chunk-based processing, job metadata and health checks |
-| [`springboot-batch-partitioned`](templates/springboot-batch-partitioned) | Java 25 · Spring Batch 6 · Adhar Kit | Postgres (required: JobRepository + partition channel) | One run over a manager and N worker pods (a Volcano gang, or an Indexed Job), key-range partitions, restarts re-run only unfinished partitions |
+| [`springboot-web-service`](templates/springboot-web-service) | Java 25 · Spring Boot 4 · Adhar Kit | Postgres · Valkey · Kafka (each optional) | ⭐ Recommended Java golden path, Keycloak JWT auth, optional in-service batch jobs (clustered Quartz), `compose.yaml` for local dev |
+| [`springboot-batch-service`](templates/springboot-batch-service) | Java 25 · Spring Batch 6 · Adhar Kit · `BatchJob` (`platform.adhar.io/v1alpha1`) | Postgres (always: the JobRepository) · Kafka (optional) | ⭐ Recommended batch golden path: cron or on-demand runs, started from the Console or `adhar batch run`, restart from the last commit, alerts on failed, late, stuck and OOM-killed runs |
+| [`springboot-batch-partitioned`](templates/springboot-batch-partitioned) | Java 25 · Spring Batch 6 · Adhar Kit · `BatchJob` (`mode: partitioned`) | Postgres (always: JobRepository + partition channel) | One run over a manager and N worker pods (a Volcano gang, or an Indexed Job), key-range partitions, restarts re-run only unfinished partitions |
 | [`springboot-hexagon-service`](templates/springboot-hexagon-service) | Java 25 · Spring Boot 4 · Adhar Kit | Postgres (optional) | Ports and adapters layout, Keycloak JWT auth |
 | [`springboot-gateway-service`](templates/springboot-gateway-service) | Java 25 · Spring Cloud Gateway (WebFlux) · Adhar Kit | Valkey for rate limiting (optional) | API gateway: JWT auth, rate limits, circuit breakers, load shedding |
 | [`quarkus-web-service`](templates/quarkus-web-service) | Java 21 · Quarkus 3 | Postgres (optional) | Fast startup, low memory |
@@ -91,8 +95,9 @@ tree with `dev`, `test` and `prod` overlays) and an Argo CD Application.
    every template, so all of them appear under **Create**.
 2. **Scaffolding** renders the template's `skeleton/` with the form values and
    publishes it to a new Gitea repository. It then creates an Argo CD
-   Application for `deploy/`, registers the component in the catalog, and
-   copies `perf/` into the Performance Center as the service's load test.
+   Application for `deploy/`, registers the component in the catalog, and,
+   for a template that ships `perf/`, copies it into the Performance Center as
+   the service's load test.
 3. **Every push** runs the platform's `app-ci` pipeline. The new repository has
    nothing to define.
 4. **Kargo** promotes the signed image digest by editing only the `images:`
@@ -103,8 +108,12 @@ tree with `dev`, `test` and `prod` overlays) and an Argo CD Application.
    environment. Kyverno admits only the signed image and pins it to the
    verified digest, and Argo Rollouts rolls it out as a canary (25%, 50%,
    100%). Backing-service claims in the same tree are reconciled by
-   CloudNativePG and the Crossplane control plane.
-6. **In `test`**, the platform runs the k6 load test against the latency
+   CloudNativePG and the Crossplane control plane. Functions deploy a
+   `Function` and batch jobs a `BatchJob` instead of a Rollout; the control
+   plane composes them into Knative services and into CronJobs and run
+   templates, and a batch job is verified by its runs rather than by ready
+   pods.
+6. **In `test`**, for services and frontends, the platform runs the k6 load test against the latency
    target and, if chaos testing is on, a daily series of Litmus faults. Each
    result feeds the service's production-readiness scorecard. Chaos never runs
    in `prod`.
@@ -133,6 +142,10 @@ configuration, sample code and a local container in `compose.yaml`:
 | **PostgreSQL database** | CloudNativePG `Cluster` with WAL archiving and a daily backup | `SPRING_DATASOURCE_URL` / `_USERNAME` / `_PASSWORD` | `GET /db` |
 | **Valkey cache** (with a TTL) | Control-plane `Database` claim (`engine: redis`) | `SPRING_DATA_REDIS_URL`, used by **adhar-kit-cache** as the `@Cacheable` store | `GET`/`DELETE /cache/{key}` |
 | **Kafka event stream** (topic and partitions) | Control-plane `Messaging` claim (Strimzi KRaft) | `SPRING_KAFKA_BOOTSTRAP_SERVERS` | `POST`/`GET /events` with a `@KafkaListener` |
+| **In-service batch jobs** (Quartz) | Adhar Kit's clustered Quartz store and the Spring Batch JobRepository, in schema `batch` of the service's own PostgreSQL (ticking this turns the database on) | The datasource above | `SettlementJobConfiguration`: a weekday `close` run and an `intraday` run every 15 minutes, once across the replicas |
+
+In-service jobs suit small, frequent or business-hours work. Long, heavy or
+operator-run jobs belong in a [batch template](#spring-batch-jobs-on-the-batchjob-api).
 
 Both Spring templates also have a **Require authentication (Keycloak JWT)**
 checkbox, ticked by default. When it is ticked, every endpoint except
@@ -165,6 +178,43 @@ The gateway uses `adhar-kit-parent` and the kit's framework-neutral modules, not
 `adhar-kit-starter`: in Adhar Kit 0.1.0 the starter and the security and logging
 modules are built for Spring MVC and cannot run in a reactive application. The
 generated `docs/architecture.md` explains what the gateway does instead.
+
+## Spring Batch: jobs on the BatchJob API
+
+`springboot-batch-service` and `springboot-batch-partitioned` generate a
+run-to-completion job, not a long-running service. The repository declares one
+`BatchJob` (`platform.adhar.io/v1alpha1`) in `deploy/base/batchjob.yaml`, and the
+platform composes it in each environment's namespace into:
+
+- a **CronJob** when the job has a schedule (suspended in `dev`, live in `test`
+  and `prod`),
+- a **run template** (`<name>-run` ConfigMap) that the Console and
+  `adhar batch run` start manual runs from, using the same pod spec as the
+  schedule,
+- the runner's **identity** (ServiceAccount, Role and RoleBinding), and
+- a **PrometheusRule**: `BatchRunFailed`, `BatchScheduleMissed`,
+  `BatchNoRecentSuccess`, `BatchRunTooLong`, `BatchRunStuckPending` and
+  `BatchRunOOMKilled`.
+
+The form's **Job** step sets the execution model (`cron` or `on-demand`), the
+cron schedule and its time zone (which is also the zone the business date is
+derived in), and the maximum run duration. A run's identity is its business
+date plus its parameters, so a scheduled run and a manual run of the same day
+are the same Spring Batch instance: a failed night is restarted from its last
+commit, not run twice. Operators can pause a job without a commit through the
+`adhar.io/batch-hold` annotation.
+
+| | `springboot-batch-service` | `springboot-batch-partitioned` |
+|---|---|---|
+| Pods per run | One | One manager plus N workers (`workers`, default 2) |
+| Runs as | A Kubernetes Job | A Volcano gang where Volcano is installed, otherwise one Indexed Job |
+| Sample job | `enterpriseJob`: a chunk job reading a file, a table or a list | `importJob`: the manager splits the input table into `gridSize` key ranges (default 8), and workers process them `chunkSize` rows per transaction (default 500) |
+| Restart | From the last committed chunk | Only the partitions that did not finish, each from its last commit |
+| Backing services | Its own PostgreSQL (JobRepository), Kafka optional | Its own PostgreSQL (JobRepository and partition channel), so no broker is needed |
+
+Both use `adhar-kit-batch`, which refuses an in-memory JobRepository, and both
+ship `compose.yaml` for local runs. They have no HTTP route, so they ship no
+`perf/`, no `api/openapi.yaml` and no chaos experiments.
 
 ## Frontend apps: texts, content and telemetry
 
@@ -220,26 +270,29 @@ The app picks it up on its next restart. Each generated app's README and
 
 ## Every template: the Operations step
 
-All templates end with the same **Operations** step. Its answers land in
+All templates end with an **Operations** step. Its answers land in
 `catalog-info.yaml` and the deploy manifests, which is what on-call and the
-scorecard read.
+scorecard read. Which fields it has depends on the kind of workload:
 
-| Field | Default | Where it goes |
-|---|---|---|
-| Lifecycle | `experimental` | Catalog `spec.lifecycle` |
-| Tier | `standard` | `adhar.io/tier`, sets alert severity |
-| Documentation, runbook, on-call | empty | Catalog annotations and links |
-| Availability SLO | `99.9` | `adhar.io/slo`, the target alerts are tuned against |
-| Latency target (p95) | `500` ms | k6 thresholds and the Performance Center gate |
-| Load-test path | readiness probe | The endpoint `perf/load.ts` calls |
-| Automated chaos testing | on | Daily Litmus faults in `test` (`pod-delete`, `pod-network-latency`, `pod-cpu-hog` by default) |
-| Alerts | on | `PrometheusRule` for restarts, unavailable pods and 5xx |
-| PodDisruptionBudget | on | Keeps one replica through drains and upgrades |
-| Autoscale on CPU | off | `HorizontalPodAutoscaler` at 70% CPU, up to the maximum replicas |
+| Field | Default | Where it goes | Services, frontends, agent | Functions | Batch jobs |
+|---|---|---|---|---|---|
+| Lifecycle | `experimental` | Catalog `spec.lifecycle` | ✓ | ✓ | ✓ |
+| Tier | `standard` | `adhar.io/tier`, sets alert severity | ✓ | ✓ | ✓ |
+| Documentation, runbook, on-call | empty | Catalog annotations and links | ✓ | ✓ | ✓ |
+| Availability SLO | `99.9` | `adhar.io/slo`, the target alerts are tuned against | ✓ | ✓ | |
+| Latency target (p95) | `500` ms | k6 thresholds and the Performance Center gate | ✓ | | |
+| Load-test path | readiness probe | The endpoint `perf/load.ts` calls | ✓ | | |
+| Automated chaos testing | on | Daily Litmus faults in `test` (`pod-delete`, `pod-network-latency`, `pod-cpu-hog` by default) | ✓ | | |
+| Alerts | on | Services: `PrometheusRule` for restarts, unavailable pods and 5xx. Batch: the `BatchJob`'s alerts on failed, late, stuck and OOM-killed runs | ✓ | | ✓ |
+| PodDisruptionBudget | on | Keeps one replica through drains and upgrades | ✓ | | |
+| Autoscale on CPU | off | `HorizontalPodAutoscaler` at 70% CPU, up to the maximum replicas | ✓ | | |
 
-Every template also takes optional **custom hostnames**. The service always
-answers on `<name>.<environment>.<platform domain>`, and the extra hostnames are
-added to the `prod` route.
+Functions scale on demand through Knative, including to zero, so they have no
+PDB or HPA to choose.
+
+Services, frontends and the agent also take optional **custom hostnames**. The
+service always answers on `<name>.<environment>.<platform domain>`, and the
+extra hostnames are added to the `prod` route.
 
 ## Repository layout
 
@@ -256,7 +309,7 @@ adhar-templates/
             ├── mkdocs.yml, docs/   # TechDocs: overview, architecture, operations
             ├── perf/               # k6 load test + Performance Center gate
             ├── <app source>
-            ├── compose.yaml        # local dependencies (the Spring Boot templates)
+            ├── compose.yaml        # local dependencies (Spring Boot web, gateway and batch templates)
             ├── .devcontainer/      # development container: toolchain, platform tools, app-ci's gates
             ├── .vscode/            # extensions.json: VS Code / code-server extensions
             ├── .idea/              # externalDependencies.xml: IntelliJ IDEA plugins
@@ -264,6 +317,7 @@ adhar-templates/
                 ├── base/
                 │   ├── kustomization.yaml
                 │   ├── rollout.yaml    # Argo Rollout (canary) of the signed image
+                │   │                   #   (function.yaml in functions, batchjob.yaml in batch jobs)
                 │   ├── service.yaml
                 │   ├── httproute.yaml  # Gateway API route
                 │   ├── alerts.yaml     # PrometheusRule      (if enabled)
@@ -328,7 +382,7 @@ adhar-templates/
 ## Template standards
 
 Every template — a directory under `templates/` with a `template.yaml`,
-including the ones still to come such as `springboot-batch-*` — gives the
+including any added later — gives the
 repository it generates a development container and an editor setup that work
 the moment the folder opens, in VS Code, IntelliJ IDEA, code-server and with
 the `devcontainer` CLI. [`tests/`](tests/README.md) refuses a template that
@@ -353,7 +407,7 @@ does not.
 
    | Stack | Templates | `BASE_IMAGE` | Extensions | IntelliJ plugins |
    |---|---|---|---|---|
-   | Java | Spring Boot (3), Quarkus, Java function | `devcontainers/java:3-<jdk>-trixie` + Maven 3.9 | Extension Pack for Java (Lombok support built in), XML; Spring Boot Tools + Dashboard; Quarkus | Maven; Spring Boot + Lombok; Quarkus |
+   | Java | Spring Boot (web, hexagon, gateway, batch, batch partitioned), Quarkus, Java function | `devcontainers/java:3-<jdk>-trixie` + Maven 3.9 | Extension Pack for Java (Lombok support built in), XML; Spring Boot Tools + Dashboard; Quarkus | Maven; Spring Boot + Lombok; Quarkus |
    | TypeScript | Node.js service and function, React, Angular, TanStack Start | `devcontainers/typescript-node:5-<node>-trixie` + `tsx` | ESLint, Prettier (only with a config), Pretty TypeScript Errors; Tailwind CSS, Playwright, Angular Language Service for the frontends | JavaScript and TypeScript, Node.js, Prettier; Tailwind CSS, Vite, Angular |
    | Deno | Deno function | the Node.js image the function runs on + the Deno feature | Deno | JavaScript and TypeScript, Node.js, Deno |
    | Python | Python service, agent, Python function | `devcontainers/python:3-<x.y>-trixie` + uv, Ruff | Python, Python Debugger, Ruff, basedpyright (Pylance is excluded: not on Open VSX, and it fights basedpyright) | Python, Ruff |
@@ -403,7 +457,10 @@ platform matches behaviour on your laptop, and no cloud account is needed.
 `supply-chain` package (kpack builder `adhar-builder`, the `adhar-pipeline`
 service account, the cosign key and the `verify-supply-chain-images` Kyverno
 policy), plus `harbor`, `cnpg`, `kyverno`, `argo-rollouts`, and the Crossplane
-control plane for cache, Kafka and other self-service resources. Promotion
+control plane for cache, Kafka and other self-service resources, including
+the `Function` and `BatchJob` APIs. The partitioned batch job runs as a
+Volcano gang where Volcano is installed and as an Indexed Job everywhere else,
+so it needs nothing extra locally. Promotion
 needs Kargo, and the load and chaos tests need the Performance Center and
 Litmus. Strapi is not in the local profile (it is amd64-only and too heavy for
 Kind), so a frontend with **Content from Strapi** shows its setup hint locally
