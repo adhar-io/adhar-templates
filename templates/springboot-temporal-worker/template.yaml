@@ -5,16 +5,21 @@ metadata:
   labels:
     # The per-application Grafana dashboard template this kind of app gets. A
     # scaffolder stamps it on the Application XR as the label
-    # adhar.io/dashboard-type. Design 0029 §10.3 names a `temporal-jvm`
-    # dashboard; until the platform ships one, a worker is a JVM service on the
-    # JVM dashboard, and its Temporal series (worker slots, task latency,
-    # workflow failures) are on the PodMonitor its DurableWorker composes.
-    adhar.io/dashboard-type: backend-jvm
+    # adhar.io/dashboard-type. `temporal-jvm` (design 0029 §10.3, §11.2): workflow
+    # and activity outcomes and latency, schedule-to-start, the workflow-task
+    # failures that mean non-determinism, task slots, pollers, sticky cache, the
+    # task queue and the JVM, from the SDK metrics the DurableWorker's PodMonitor
+    # scrapes. The Application composition gives every durable worker this
+    # dashboard whatever the label says; a control plane older than it ignores
+    # the value and falls back to backend-generic.
+    adhar.io/dashboard-type: temporal-jvm
     # What each environment runs (design 0029 §6.5, §10.3): a long-running
     # Temporal worker whose identity, credential, network policy, metrics and
     # alerts come from the DurableWorker it declares in deploy/base. The
-    # Console and the CLI read this label; a value they do not recognise keeps
-    # the Application a plain service, which is what a worker Deployment is.
+    # Console and the CLI read this label: they register the app as a `worker`
+    # Application labelled durable-worker, which the composition delivers like a
+    # service with the worker's delivery checks (§10.4) and dashboard, and the
+    # Console lists it under Develop → Durable workers.
     adhar.io/workload: durable-worker
   title: Temporal Workflow Worker (Spring Boot, Adhar Kit)
   description: >-

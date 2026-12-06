@@ -26,11 +26,29 @@ Ready.
 | start an order | `DurableRun` with `spec.workflow: {type: OrderFulfilment, taskQueue: ${{ values.name }}}`, `spec.input: {...}` | the platform starts only types the DurableWorker declares; `status.workflowId` names the run |
 | cancel an order | `DurableRunAction` `action: signal`, `run: {scope: code, workflowId}`, `signal: {name: cancelOrder, payload: {reason}}` | ignored once the order ships |
 | cancel the run itself | `DurableRunAction` `action: cancel` | compensates, then the run ends cancelled |
-| approve or reject | `DurableApproval` `run: {scope: code, workflowId}`, `node: approveOrder`, `decision` | carried to the `approveOrder` Update as `{actor, decision, comment}` (design 0029 §7.6); the validator refuses the order's own submitter. **Not yet delivered by the platform**: until code-first approvals land (phase T4) the interpreter refuses them (`NotSupported`), and an order at or above the threshold waits for its timeout. Keep the threshold above your real order sizes until then, or approve in a canvas workflow before calling the code workflow. |
+| approve or reject | `DurableApproval` `run: {scope: code, workflowId}`, `node: approveOrder`, `decision`, `comment` | carried to the `approveOrder` Update as `{actor, decision, comment}` (design 0029 §7.6), with `actor` copied from the admitted object - you, as the API server authenticated you; the validator refuses the order's own submitter (`AdharSubmitter`, which the platform sets when it starts the run). The outcome is on the object's status (below) |
 | smoke-check the worker | `DurableRun` with `spec.definition: {name: ${{ values.name }}-smoke, specHash}` | `specHash` is what `adhar workflow lint -f deploy/base/workflows/fulfilment-smoke.yaml` prints |
 
 `spec.actor` must be exactly you (`kubectl auth whoami -o json` gives it); the
-README has a ready-made command. The Console's Workflows view will fill it in
+README has a ready-made command.
+
+The platform writes what happened to each request onto its status
+(`kubectl -n <ns> get durableapproval <name> -o jsonpath='{.status}'`):
+
+| `status.phase` / `status.reason` | Meaning |
+|---|---|
+| `Accepted` / `Recorded` | the workflow took the decision; `message` carries its answer (the order's status) |
+| `Refused` / `RejectedByWorkflow` | `validateApproval` refused it - the order is not waiting, the decision is not approve or reject, or you started the order. `message` is the validator's reason; nothing was recorded in the run |
+| `Refused` / `UpdateFailed` | the workflow accepted the decision and `approve` then threw: it IS in the run's history |
+| `Refused` / `NotDeclared` | `node` is not an update `deploy/base/durableworker.yaml` declares for the run's type (or the type is not declared on the run's task queue) |
+| `Refused` / `RunNotRunning`, `NotFound` | the run has ended, or there is no such run in this namespace |
+
+A signal (`cancelOrder`) must be declared in the DurableWorker too, and its
+payload must fit the declared schema, or it is `Refused` / `NotDeclared` or
+`InvalidRequest` without reaching the run; so must a DurableRun's `input` fit
+the declared `OrderRequest`. Delivering the same object twice is harmless: its
+uid is the Update id (or the signal's and the cancellation's request id), and
+the server answers a repeat from the first outcome. The Console's Workflows view will fill it in
 once its Temporal engine ships (design 0029, phase T2).
 
 ## Alerts

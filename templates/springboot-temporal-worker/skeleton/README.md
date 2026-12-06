@@ -85,6 +85,26 @@ EOF
 kubectl -n $NS get durableruns           # status.workflowId once the platform started it
 ```
 
+An order at or above the approval threshold waits for an approval. Someone
+other than the person who started it approves it - the workflow's validator
+refuses its submitter, and the refusal's reason lands on the object's status:
+
+```bash
+WID=$(kubectl -n $NS get durablerun <the run> -o jsonpath='{.status.workflowId}')
+kubectl -n $NS create -f - <<EOF
+apiVersion: workflows.adhar.io/v1alpha1
+kind: DurableApproval
+metadata: {generateName: approve-}
+spec:
+  actor: $ACTOR
+  run: {scope: code, workflowId: $WID}
+  node: approveOrder
+  decision: approve
+  comment: checked with the customer
+EOF
+kubectl -n $NS get durableapprovals -o custom-columns=NAME:.metadata.name,PHASE:.status.phase,REASON:.status.reason,MESSAGE:.status.message
+```
+
 Cancel an order with a `DurableRunAction` (`action: signal`, `run: {scope: code,
 workflowId: …}`, `signal: {name: cancelOrder, payload: {reason: …}}`). The
 Console's Workflows view will fill the actor in for you once its Temporal

@@ -8,11 +8,14 @@
 # (spec.definition: {name, specHash}; the hash is what lint prints) after a
 # promotion.
 #
-# A canvas task passes a code workflow its `input` as written: values here are
-# literals (the interpreter does not substitute {{workflow.parameters.*}} into a
-# code workflow's input). The order is small, so it needs no approval; it ships
-# after the cooling-off period (app.orders.cooling-off), and its activities are
-# keyed by the run, so repeated checks never collide.
+# A canvas task's `input` is JSON as written, except that a {{…}} token inside
+# a STRING is resolved for each run, as in a step's arguments: here the order id
+# comes from the run's `orderId` parameter (a DurableRun's spec.parameters, or
+# the default). A token's value is always inserted as a string and never parsed,
+# so numbers stay literals; a parameter cannot change the input's shape. The
+# order is small, so it needs no approval; it ships after the cooling-off period
+# (app.orders.cooling-off), and its activities are keyed by the run, so repeated
+# checks never collide.
 #
 # Validate it as the interpreter will, offline:  adhar workflow lint -f deploy/base/workflows/fulfilment-smoke.yaml
 apiVersion: workflows.adhar.io/v1alpha1
@@ -30,6 +33,11 @@ metadata:
 spec:
   contract: 1
   entrypoint: main
+  arguments:
+    parameters:
+      - name: orderId
+        default: smoke-check
+        description: The order id the smoke check's order carries.
   defaults:
     timeout: 24h
   templates:
@@ -42,7 +50,7 @@ spec:
               taskQueue: ${{ values.name }}
               timeout: 23h
               input:
-                orderId: smoke-check
+                orderId: "{{workflow.parameters.orderId}}"
                 customerId: adhar-smoke-check
                 sku: SMOKE-1
                 quantity: 1
