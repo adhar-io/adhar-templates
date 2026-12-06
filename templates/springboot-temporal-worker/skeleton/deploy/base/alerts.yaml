@@ -1,0 +1,76 @@
+# The worker's own alerts, evaluated by the platform's Prometheus in every
+# environment the overlay places it in. The DurableWorker composes two more
+# (the worker not polling, workflow task failures). Severity follows the tier
+# chosen at creation; surfaced on the catalog card by adhar.io/alerts.
+#
+# The temporal_* series are the Temporal SDK's, published at /metrics on port
+# `metrics` and scraped through the DurableWorker's PodMonitor. DevServerIT fails
+# the build when a series selected here is not one the worker publishes.
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: ${{ values.name }}
+  labels:
+    app: ${{ values.name }}
+    adhar.io/application: ${{ values.name }}
+spec:
+  groups:
+    - name: ${{ values.name }}.availability
+      rules:
+        - alert: ApplicationPodRestarting
+          expr: increase(kube_pod_container_status_restarts_total{pod=~"${{ values.name }}-[a-z0-9]+-[a-z0-9]+",container!="POD"}[15m]) > 2
+          for: 5m
+          labels:
+            severity: ${{ values.tier or 'standard' }}
+            application: ${{ values.name }}
+          annotations:
+            summary: ${{ values.name }} is restarting
+            description: A ${{ values.name }} worker restarted more than twice in fifteen minutes.
+{%- if values.runbookUrl %}
+            runbook_url: "${{ values.runbookUrl }}"
+{%- endif %}
+        - alert: ApplicationPodsUnavailable
+          expr: sum(kube_pod_status_ready{pod=~"${{ values.name }}-[a-z0-9]+-[a-z0-9]+",condition="true"}) < 1
+          for: 5m
+          labels:
+            severity: ${{ values.tier or 'standard' }}
+            application: ${{ values.name }}
+          annotations:
+            summary: ${{ values.name }} has no ready worker
+            description: No ${{ values.name }} pod has been Ready for five minutes; nothing polls its task queue in this environment and its runs are not progressing.
+{%- if values.runbookUrl %}
+            runbook_url: "${{ values.runbookUrl }}"
+{%- endif %}
+    - name: ${{ values.name }}.workflows
+      rules:
+        # A run that ended failed: an order that could not be fulfilled even after
+        # its retries (and was compensated). One is a business event; a stream of
+        # them is a broken dependency.
+        - alert: WorkflowRunsFailing
+          expr: sum(increase(temporal_workflow_failed_total{pod=~"${{ values.name }}-[a-z0-9]+-[a-z0-9]+"}[15m])) > 0
+          for: 1m
+          labels:
+            severity: ${{ values.tier or 'standard' }}
+            application: ${{ values.name }}
+          annotations:
+            summary: ${{ values.name }} runs are failing
+            description: At least one ${{ values.name }} workflow run failed in the last fifteen minutes. The worker's log, and the run's history, name the failing step.
+{%- if values.runbookUrl %}
+            runbook_url: "${{ values.runbookUrl }}"
+{%- endif %}
+        # Tasks waiting for a free worker: the queue is polled, but not fast
+        # enough. Add replicas (deploy/envs/<env>) or raise the worker's slots.
+        - alert: WorkflowTasksWaitingForWorkers
+          expr: >-
+            sum(rate(temporal_workflow_task_schedule_to_start_latency_seconds_sum{pod=~"${{ values.name }}-[a-z0-9]+-[a-z0-9]+"}[10m]))
+            / clamp_min(sum(rate(temporal_workflow_task_schedule_to_start_latency_seconds_count{pod=~"${{ values.name }}-[a-z0-9]+-[a-z0-9]+"}[10m])), 1e-9) > 5
+          for: 15m
+          labels:
+            severity: ${{ values.tier or 'standard' }}
+            application: ${{ values.name }}
+          annotations:
+            summary: ${{ values.name }} cannot keep up with its task queue
+            description: Workflow tasks of ${{ values.name }} waited more than five seconds on average for a worker over the last ten minutes.
+{%- if values.runbookUrl %}
+            runbook_url: "${{ values.runbookUrl }}"
+{%- endif %}

@@ -1,0 +1,152 @@
+# The worker. It serves no traffic: it polls the task queue its DurableWorker
+# declares, in the Temporal namespace of the Kubernetes namespace it runs in.
+# Everything it needs to reach Temporal is composed by the DurableWorker
+# (deploy/base/durableworker.yaml) and the namespace's TemporalNamespace:
+#   ConfigMap ${{ values.name }}-temporal  - envFrom: ADHAR_TEMPORAL_*
+#   ConfigMap adhar-temporal-ca         - the platform's Temporal CA
+#   Secret temporal-w-${{ values.name }}    - the worker's Keycloak client secret
+# Until they exist the pod waits in ContainerCreating; it never starts with a
+# half-configured connection.
+#
+# The image is the SIGNED Harbor image; the kyverno verify-supply-chain-images
+# policy admits it only if cosign-signed.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ${{ values.name }}
+  labels:
+    app: ${{ values.name }}
+    adhar.io/application: ${{ values.name }}
+spec:
+  replicas: ${{ values.replicas }}
+  revisionHistoryLimit: 2
+  selector:
+    matchLabels:
+      app: ${{ values.name }}
+  # One new pod before an old one stops: the queue is always polled during a
+  # rollout. Workflow code must stay replay-compatible across versions, because
+  # both versions run side by side for a moment (see docs/operations.md).
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0
+  template:
+    metadata:
+      labels:
+        app: ${{ values.name }}
+        # Selects the pods for the DurableWorker's PodMonitor and egress policy.
+        adhar.io/application: ${{ values.name }}
+    spec:
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels:
+              app: ${{ values.name }}
+      # Stop polling, then let running workflow and activity tasks finish
+      # (adhar.temporal.shutdown-timeout, 45 s), well inside this grace period.
+      terminationGracePeriodSeconds: 60
+      serviceAccountName: ${{ values.name }}
+      automountServiceAccountToken: false
+      imagePullSecrets:
+        - name: harbor-dockercfg
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: app
+          image: harbor-core.adhar-system.svc.cluster.local/library/${{ values.name }}:latest
+          ports:
+            - containerPort: ${{ values.port }}
+              name: http
+            # Health and metrics. The DurableWorker's PodMonitor scrapes port
+            # `metrics` at /metrics.
+            - containerPort: 9464
+              name: metrics
+          envFrom:
+            - configMapRef:
+                name: ${{ values.name }}-temporal
+          env:
+            - name: PORT
+              value: "${{ values.port }}"
+            - name: POD_NAME
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.name
+            - name: POD_NAMESPACE
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.namespace
+            # OpenTelemetry: traces and logs over OTLP/HTTP to the Alloy collector.
+            - name: OTEL_SERVICE_NAME
+              value: "${{ values.name }}"
+            - name: OTEL_EXPORTER_OTLP_ENDPOINT
+              value: "http://alloy.adhar-system.svc.cluster.local:4318"
+            - name: OTEL_EXPORTER_OTLP_PROTOCOL
+              value: "http/protobuf"
+            - name: OTEL_RESOURCE_ATTRIBUTES
+              value: "service.namespace=adhar"
+            - name: OTEL_TRACES_EXPORTER
+              value: "otlp"
+            - name: OTEL_LOGS_EXPORTER
+              value: "otlp"
+          volumeMounts:
+            - name: temporal-ca
+              mountPath: /etc/adhar/temporal-ca
+              readOnly: true
+            - name: temporal-client
+              mountPath: /etc/adhar/temporal-client
+              readOnly: true
+            - name: tmp
+              mountPath: /tmp
+          # Spring Boot's probe groups on the management port. Readiness includes
+          # the Temporal connection (TemporalHealthIndicator); liveness does not,
+          # so a Temporal outage never restarts the workers. The startup probe
+          # gives the JVM time to boot before liveness may restart it.
+          startupProbe:
+            httpGet:
+              path: /health/liveness
+              port: metrics
+            periodSeconds: 3
+            timeoutSeconds: 3
+            failureThreshold: 100
+          readinessProbe:
+            httpGet:
+              path: /health/readiness
+              port: metrics
+            periodSeconds: 10
+            timeoutSeconds: 3
+          livenessProbe:
+            httpGet:
+              path: /health/liveness
+              port: metrics
+            periodSeconds: 10
+            timeoutSeconds: 3
+          # The Paketo memory calculator sizes the heap from the LIMIT and refuses
+          # to start a JVM below its floor; the request stays modest.
+          resources:
+            requests:
+              cpu: 250m
+              memory: 512Mi
+            limits:
+              memory: 1536Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+      volumes:
+        - name: temporal-ca
+          configMap:
+            name: adhar-temporal-ca
+        - name: temporal-client
+          secret:
+            secretName: temporal-w-${{ values.name }}
+            items:
+              - key: clientSecret
+                path: clientSecret
+        - name: tmp
+          emptyDir: {}

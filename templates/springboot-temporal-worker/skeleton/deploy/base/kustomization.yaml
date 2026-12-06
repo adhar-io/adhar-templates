@@ -1,0 +1,21 @@
+# The worker as one unit; deploy/envs/<env> places it in an environment. Argo CD
+# syncs each overlay into the project's namespace for that environment; Kargo
+# promotes the image digest from dev to test to prod by editing ONLY the
+# overlay's `images:` block (ADR-0026).
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - durableworker.yaml
+  - rbac.yaml
+  - deployment.yaml
+{%- if values.enablePdb %}
+  - pdb.yaml
+{%- endif %}
+{%- if values.enableAlerts %}
+  - alerts.yaml
+{%- endif %}
+{%- if values.withCanvasWorkflow %}
+  # The no-code path: a DurableWorkflow the platform's interpreter runs, calling
+  # this worker's OrderFulfilment from the Workflows canvas.
+  - workflows/fulfilment-smoke.yaml
+{%- endif %}

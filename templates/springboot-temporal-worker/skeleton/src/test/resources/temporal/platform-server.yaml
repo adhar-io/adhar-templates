@@ -1,0 +1,121 @@
+# A single-process Temporal server configured the way the PLATFORM runs its
+# frontend (adhar repo: platform/stack/packages/application/temporal/values.yaml):
+# TLS on the frontend, and the JWT authorizer - keys from the realm's JWKS,
+# roles from the `permissions` claim, audience `temporal`. Only the storage
+# differs (in-memory SQLite instead of PostgreSQL). PlatformAuthIT runs the
+# worker against it, so the build proves the worker authenticates the way the
+# platform requires before it ever reaches a cluster.
+log:
+  stdout: true
+  level: info
+persistence:
+  defaultStore: sqlite-default
+  visibilityStore: sqlite-visibility
+  numHistoryShards: 1
+  datastores:
+    sqlite-default:
+      sql:
+        pluginName: sqlite
+        databaseName: default
+        connectAddr: localhost
+        connectProtocol: tcp
+        connectAttributes:
+          mode: memory
+          cache: private
+        maxConns: 1
+        maxIdleConns: 1
+        # The in-memory database lives as long as its one connection: recycling
+        # it empties the server.
+        maxConnLifetime: 24h
+    sqlite-visibility:
+      sql:
+        pluginName: sqlite
+        databaseName: default
+        connectAddr: localhost
+        connectProtocol: tcp
+        connectAttributes:
+          mode: memory
+          cache: private
+        maxConns: 1
+        maxIdleConns: 1
+        maxConnLifetime: 24h
+global:
+  membership:
+    maxJoinDuration: 30s
+    broadcastAddress: 127.0.0.1
+  tls:
+    frontend:
+      server:
+        certFile: /certs/frontend.crt
+        keyFile: /certs/frontend.key
+        requireClientAuth: false
+      client:
+        serverName: temporal-frontend.adhar-system.svc
+        rootCaFiles: [/certs/ca.crt]
+  # The platform's authorization block, verbatim but for the key source: the
+  # JWKS is served inside this container (the test's stand-in for Keycloak).
+  authorization:
+    jwtKeyProvider:
+      keySourceURIs: [http://127.0.0.1:8088/certs]
+      refreshInterval: 1m
+    permissionsClaimName: permissions
+    permissionsRegex: '^(?P<namespace>temporal-system|[a-z0-9]([-a-z0-9]*[a-z0-9])?(\.adhar)?):(?P<role>read|write|admin)$'
+    authorizer: default
+    claimMapper: default
+    audience: temporal
+services:
+  frontend:
+    rpc:
+      grpcPort: 7233
+      membershipPort: 6933
+      bindOnIP: 0.0.0.0
+      httpPort: 7243
+  # The platform fences an internal frontend for the server's own system
+  # workers (design 0029 INV-T7); without one they call the authorising
+  # frontend with no token and the worker service exits.
+  internal-frontend:
+    rpc:
+      grpcPort: 7236
+      membershipPort: 6936
+      bindOnLocalHost: true
+      httpPort: 7246
+  matching:
+    rpc:
+      grpcPort: 7235
+      membershipPort: 6935
+      bindOnLocalHost: true
+  history:
+    rpc:
+      grpcPort: 7234
+      membershipPort: 6934
+      bindOnLocalHost: true
+  worker:
+    rpc:
+      grpcPort: 7239
+      membershipPort: 6939
+      bindOnLocalHost: true
+clusterMetadata:
+  enableGlobalNamespace: false
+  failoverVersionIncrement: 10
+  masterClusterName: active
+  currentClusterName: active
+  clusterInformation:
+    active:
+      enabled: true
+      initialFailoverVersion: 1
+      rpcName: frontend
+      rpcAddress: localhost:7233
+      httpAddress: localhost:7243
+dcRedirectionPolicy:
+  policy: noop
+archival:
+  history:
+    state: disabled
+  visibility:
+    state: disabled
+namespaceDefaults:
+  archival:
+    history:
+      state: disabled
+    visibility:
+      state: disabled

@@ -1,0 +1,50 @@
+{%- if values.withCanvasWorkflow %}
+# The no-code path (design 0029 §4.5, §7): a DurableWorkflow - Argo's DAG
+# vocabulary under the platform's own kind - that the platform's INTERPRETER runs
+# in the Temporal namespace `<namespace>.adhar`, written in the vocabulary of the
+# Console's Workflows canvas. Its `workflow:` task starts this worker's OrderFulfilment in
+# the code namespace `<namespace>` and waits for it, so it doubles as a smoke
+# check of the worker in any environment: start it with a DurableRun naming it
+# (spec.definition: {name, specHash}; the hash is what lint prints) after a
+# promotion.
+#
+# A canvas task passes a code workflow its `input` as written: values here are
+# literals (the interpreter does not substitute {{workflow.parameters.*}} into a
+# code workflow's input). The order is small, so it needs no approval; it ships
+# after the cooling-off period (app.orders.cooling-off), and its activities are
+# keyed by the run, so repeated checks never collide.
+#
+# Validate it as the interpreter will, offline:  adhar workflow lint -f deploy/base/workflows/fulfilment-smoke.yaml
+apiVersion: workflows.adhar.io/v1alpha1
+kind: DurableWorkflow
+metadata:
+  name: ${{ values.name }}-smoke
+  annotations:
+    # The DurableWorkflow kind exists once the platform's `temporal` package is
+    # on; until then the rest of the application still syncs.
+    argocd.argoproj.io/sync-options: SkipDryRunOnMissingResource=true
+    workflows.argoproj.io/title: ${{ values.name }} fulfilment smoke check
+    workflows.argoproj.io/description: >-
+      Runs one small order through ${{ values.name }}'s OrderFulfilment saga and
+      waits for it to ship.
+spec:
+  contract: 1
+  entrypoint: main
+  defaults:
+    timeout: 24h
+  templates:
+    - name: main
+      dag:
+        tasks:
+          - name: fulfil
+            workflow:
+              type: OrderFulfilment
+              taskQueue: ${{ values.name }}
+              timeout: 23h
+              input:
+                orderId: smoke-check
+                customerId: adhar-smoke-check
+                sku: SMOKE-1
+                quantity: 1
+                amount: 1
+{%- endif %}

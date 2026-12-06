@@ -1,0 +1,147 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+
+  <!-- Adhar Kit parent: production defaults (Spring Boot, observability, security,
+       resilience). Resolved from the platform's Nexus (see settings.xml). -->
+  <parent>
+    <groupId>com.adhar.kit</groupId>
+    <artifactId>adhar-kit-parent</artifactId>
+    <version>0.1.0</version>
+    <relativePath/>
+  </parent>
+
+  <groupId>io.adhar.service</groupId>
+  <artifactId>${{ values.name }}</artifactId>
+  <version>1.0.0</version>
+  <packaging>jar</packaging>
+  <name>${{ values.name }}</name>
+  <description>${{ values.description }}</description>
+
+  <properties>
+    <!-- The Temporal Java SDK (design 0029 §10.1). Its Spring Boot starter has
+         supported Spring Boot 4 since 1.34.0; 1.41.1 fixes Updates hanging on
+         the time-skipping test server, which the unit tests rely on. -->
+    <temporal.version>1.41.1</temporal.version>
+  </properties>
+
+  <dependencies>
+    <!-- Batteries-included starter: actuator/health, metrics, tracing, logging,
+         resilience. -->
+    <dependency>
+      <groupId>com.adhar.kit</groupId>
+      <artifactId>adhar-kit-starter</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-starter-actuator</artifactId>
+    </dependency>
+    <!-- Serves /metrics on the management port: the JVM, and the Temporal SDK's
+         worker metrics (temporal_*), which the starter reports through Micrometer.
+         The DurableWorker's PodMonitor scrapes it; its alerts read it. -->
+    <dependency>
+      <groupId>io.micrometer</groupId>
+      <artifactId>micrometer-registry-prometheus</artifactId>
+    </dependency>
+    <!-- The worker: workflows and activities registered from their @WorkflowImpl /
+         @ActivityImpl annotations, the client and the worker factory as beans.
+         How it reaches the platform's Temporal (TLS, the Keycloak token) is in
+         io.adhar.service.temporal. -->
+    <dependency>
+      <groupId>io.temporal</groupId>
+      <artifactId>temporal-spring-boot-starter</artifactId>
+      <version>${temporal.version}</version>
+    </dependency>
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-configuration-processor</artifactId>
+      <optional>true</optional>
+    </dependency>
+
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-starter-test</artifactId>
+      <scope>test</scope>
+    </dependency>
+    <!-- TestWorkflowEnvironment: an in-process Temporal with time skipping, so a
+         72-hour approval timeout is a unit test that takes milliseconds; and the
+         WorkflowReplayer behind the replay test. -->
+    <dependency>
+      <groupId>io.temporal</groupId>
+      <artifactId>temporal-testing</artifactId>
+      <version>${temporal.version}</version>
+      <scope>test</scope>
+    </dependency>
+    <!-- The integration tests run the worker against a REAL Temporal server in a
+         container: the development server, and the platform's own configuration
+         (TLS on the frontend, JWT `permissions`, audience `temporal`). -->
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-testcontainers</artifactId>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>org.testcontainers</groupId>
+      <artifactId>testcontainers-junit-jupiter</artifactId>
+      <scope>test</scope>
+    </dependency>
+  </dependencies>
+
+  <dependencyManagement>
+    <dependencies>
+      <!-- Patched releases of what the Temporal SDK pulls in transitively; the
+           image scan fails on the versions it would otherwise resolve. -->
+      <dependency>
+        <groupId>com.google.guava</groupId>
+        <artifactId>guava</artifactId>
+        <version>33.7.2-jre</version>
+      </dependency>
+    </dependencies>
+  </dependencyManagement>
+
+  <build>
+    <plugins>
+      <!-- Produces the executable jar buildpacks turn into the image. -->
+      <plugin>
+        <groupId>org.springframework.boot</groupId>
+        <artifactId>spring-boot-maven-plugin</artifactId>
+      </plugin>
+      <!-- Runs the *IT integration tests in `integration-test` and fails the
+           build in `verify`. Version and executions come from the parent. -->
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-failsafe-plugin</artifactId>
+      </plugin>
+      <!-- adhar-kit-parent gates `mvn verify` on instruction coverage. The
+           bootstrap class only holds main(), which no test calls - the tests start
+           the application through Spring instead - so it is left out. -->
+      <plugin>
+        <groupId>org.jacoco</groupId>
+        <artifactId>jacoco-maven-plugin</artifactId>
+        <configuration>
+          <excludes combine.children="append">
+            <exclude>io/adhar/service/Application.class</exclude>
+          </excludes>
+        </configuration>
+      </plugin>
+    </plugins>
+  </build>
+
+  <!-- Also declared for dependency resolution; parent resolution uses
+       settings.xml (BP_MAVEN_SETTINGS_PATH), which mirrors these to the same
+       Nexus group. The platform publishes adhar-kit to Nexus `maven-hosted`. -->
+  <repositories>
+    <repository>
+      <id>adhar-nexus</id>
+      <url>http://nexus.adhar-system.svc.cluster.local:8081/repository/maven-public/</url>
+    </repository>
+  </repositories>
+  <pluginRepositories>
+    <pluginRepository>
+      <id>adhar-nexus</id>
+      <url>http://nexus.adhar-system.svc.cluster.local:8081/repository/maven-public/</url>
+    </pluginRepository>
+  </pluginRepositories>
+</project>

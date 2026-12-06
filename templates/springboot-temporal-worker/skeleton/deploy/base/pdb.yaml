@@ -1,0 +1,16 @@
+# A disruption budget so a node drain or an upgrade never takes every worker at
+# once (prod runs two). maxUnavailable, not minAvailable, so the single dev
+# replica can still be evicted; its runs wait on the server meanwhile and resume
+# where they were when the new pod polls again.
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: ${{ values.name }}
+  labels:
+    app: ${{ values.name }}
+    adhar.io/application: ${{ values.name }}
+spec:
+  maxUnavailable: 1
+  selector:
+    matchLabels:
+      app: ${{ values.name }}

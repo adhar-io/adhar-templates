@@ -1,0 +1,70 @@
+# The worker, declared to the platform (design 0029 §6.5). In each environment's
+# namespace the platform composes, from this one object:
+#   * Keycloak client temporal-w-<namespace>-${{ values.name }} holding
+#     `<namespace>:write` and nothing else, its secret minted into Secret
+#     temporal-w-${{ values.name }} (mounted by deploy/base/deployment.yaml);
+#   * ConfigMap ${{ values.name }}-temporal, the ADHAR_TEMPORAL_* environment the
+#     Deployment envFroms: the frontend's address and TLS name, the Temporal
+#     namespace (= this Kubernetes namespace), the task queue, the token endpoint;
+#   * a PodMonitor on port `metrics`, a PrometheusRule (worker down, workflow task
+#     failures) and an egress policy to the Temporal frontend and Keycloak.
+# It works only in a namespace whose Project provisioned Temporal (the
+# platform's `temporal` package enabled; see docs/operations.md).
+#
+# `workflowTypes` is the catalogue: Temporal cannot list a worker's types, so the
+# platform starts only the types declared here (a DurableRun or a canvas task
+# naming another is refused), and the Console's catalogue and canvas offer them.
+# DurableWorkerContractTest fails the build when it and the code disagree.
+apiVersion: platform.adhar.io/v1alpha1
+kind: DurableWorker
+metadata:
+  name: ${{ values.name }}
+  labels:
+    adhar.io/application: ${{ values.name }}
+  annotations:
+    # Before the Deployment: the pod mounts the Secret and ConfigMap this composes.
+    argocd.argoproj.io/sync-wave: "-1"
+spec:
+  parameters:
+    application: ${{ values.name }}
+    mode: worker
+    taskQueue: ${{ values.name }}
+    versioning: autoUpgrade
+    workflowTypes:
+      - name: OrderFulfilment
+        description: >-
+          Reserve stock, wait for an approval at or above the threshold, take
+          payment, allow a cooling-off period, ship; compensates every step that
+          succeeded when a later one fails or the order is cancelled.
+        input:
+          $ref: "#/schemas/OrderRequest"
+        signals:
+          - name: cancelOrder
+            schema:
+              type: object
+              properties:
+                reason: {type: string, maxLength: 500}
+        updates:
+          - name: approveOrder
+            schema:
+              type: object
+              required: [actor, decision]
+              properties:
+                actor:
+                  type: object
+                  required: [username]
+                  properties:
+                    username: {type: string}
+                    groups: {type: array, items: {type: string}}
+                decision: {type: string, enum: [approve, reject]}
+                comment: {type: string, maxLength: 2048}
+    schemas:
+      OrderRequest:
+        type: object
+        required: [orderId, customerId, sku, quantity, amount]
+        properties:
+          orderId: {type: string, minLength: 1, maxLength: 128}
+          customerId: {type: string, minLength: 1, maxLength: 128}
+          sku: {type: string, minLength: 1, maxLength: 64}
+          quantity: {type: integer, minimum: 1}
+          amount: {type: number, exclusiveMinimum: 0}

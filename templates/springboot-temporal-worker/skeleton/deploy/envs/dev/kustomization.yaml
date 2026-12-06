@@ -1,0 +1,23 @@
+# dev: the first environment every build lands in; Kargo promotes it onward once it is healthy.
+# The namespace is the project's dev environment (Project.status.environments).
+# The DurableWorker acts on this namespace, so the worker polls its Temporal
+# namespace `dev`, with a Keycloak client that may write `dev` and nothing else.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: dev
+resources:
+  - ../../base
+images:
+  - name: harbor-core.adhar-system.svc.cluster.local/library/${{ values.name }}
+    newTag: latest
+patches:
+  - target: {kind: Deployment, name: "${{ values.name }}"}
+    patch: |-
+      - op: replace
+        path: /spec/replicas
+        value: ${{ values.replicas }}
+      # The environment this overlay deploys: the `environment` metric tag, the
+      # `env` log field and the traces' deployment.environment.name (adhar-kit).
+      - op: add
+        path: /spec/template/spec/containers/0/env/-
+        value: {name: ADHAR_ENVIRONMENT, value: "dev"}

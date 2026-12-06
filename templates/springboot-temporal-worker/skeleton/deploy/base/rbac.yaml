@@ -1,0 +1,35 @@
+# The identity the worker runs as. It needs nothing from the Kubernetes API -
+# its Temporal identity is its own Keycloak client (deploy/base/durableworker.yaml)
+# - so no API token is mounted and no Role is granted.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: ${{ values.name }}
+  labels:
+    app: ${{ values.name }}
+    adhar.io/application: ${{ values.name }}
+automountServiceAccountToken: false
+# To START canvas workflows from this service (design 0029 §7.10): create a
+# DurableRun as this ServiceAccount - the platform's admission policy checks
+# that spec.actor names it - after granting it exactly that, and set
+# automountServiceAccountToken above to true:
+#
+# ---
+# apiVersion: rbac.authorization.k8s.io/v1
+# kind: Role
+# metadata:
+#   name: ${{ values.name }}-start-durable-runs
+# rules:
+#   - apiGroups: [workflows.adhar.io]
+#     resources: [durableruns]
+#     verbs: [create, get]
+# ---
+# apiVersion: rbac.authorization.k8s.io/v1
+# kind: RoleBinding
+# metadata:
+#   name: ${{ values.name }}-start-durable-runs
+# roleRef: {apiGroup: rbac.authorization.k8s.io, kind: Role, name: ${{ values.name }}-start-durable-runs}
+# subjects:
+#   - kind: ServiceAccount
+#     name: ${{ values.name }}
+#     namespace: dev # patch per environment in deploy/envs/<env>

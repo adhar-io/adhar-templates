@@ -1,0 +1,229 @@
+apiVersion: scaffolder.backstage.io/v1beta3
+kind: Template
+metadata:
+  name: springboot-temporal-worker
+  labels:
+    # The per-application Grafana dashboard template this kind of app gets. A
+    # scaffolder stamps it on the Application XR as the label
+    # adhar.io/dashboard-type. Design 0029 §10.3 names a `temporal-jvm`
+    # dashboard; until the platform ships one, a worker is a JVM service on the
+    # JVM dashboard, and its Temporal series (worker slots, task latency,
+    # workflow failures) are on the PodMonitor its DurableWorker composes.
+    adhar.io/dashboard-type: backend-jvm
+    # What each environment runs (design 0029 §6.5, §10.3): a long-running
+    # Temporal worker whose identity, credential, network policy, metrics and
+    # alerts come from the DurableWorker it declares in deploy/base. The
+    # Console and the CLI read this label; a value they do not recognise keeps
+    # the Application a plain service, which is what a worker Deployment is.
+    adhar.io/workload: durable-worker
+  title: Temporal Workflow Worker (Spring Boot, Adhar Kit)
+  description: >-
+    A durable workflow service on the platform's Temporal: a Spring Boot worker
+    with a sample order-fulfilment saga (retried activities, an approval Update,
+    a cancel signal, a durable cooling-off timer and compensation), declared to
+    the platform as a DurableWorker so every environment gets its own Temporal
+    namespace, a per-worker Keycloak client, TLS and the JWT permissions the
+    platform's Temporal enforces. Ships TestWorkflowEnvironment unit tests, a
+    replay test, integration tests against a real Temporal server with the
+    platform's TLS and JWT authorisation, and an optional no-code
+    DurableWorkflow that runs the saga from the Workflows canvas.
+  tags:
+    - recommended
+    - java
+    - springboot
+    - temporal
+    - workflow
+    - durable-workflow
+    - saga
+    - worker
+    - adhar-kit
+    - supply-chain
+    - observability
+spec:
+  owner: group:platform-engineers
+  type: service
+
+  parameters:
+    - title: Application
+      required: [name]
+      properties:
+        name:
+          title: Name
+          type: string
+          description: >-
+            Unique name of the worker (lowercase, DNS-friendly). It is also the
+            Temporal task queue and the DurableWorker's name, so it may not start
+            with "interp" (reserved for the platform's interpreter).
+          pattern: '^(?!interp)[a-z]([-a-z0-9]*[a-z0-9])?$'
+          maxLength: 40
+          ui:autofocus: true
+        description:
+          title: Description
+          type: string
+        owner:
+          title: Owner
+          type: string
+          ui:field: OwnerPicker
+          ui:options:
+            catalogFilter:
+              kind: [Group, User]
+
+    - title: Workflow
+      description: >-
+        The sample saga's business rules. All three are application properties
+        (app.orders.*) you can change later; the workflow reads them through a
+        recorded local activity, so a change never breaks a run in flight.
+      properties:
+        approvalThreshold:
+          title: Approval threshold
+          type: integer
+          default: 1000
+          minimum: 0
+          description: Orders of this amount or more wait for an approval (the approveOrder Update) before payment is taken.
+        approvalTimeout:
+          title: Approval timeout
+          type: string
+          default: 72h
+          pattern: '^[0-9]+(s|m|h|d)$'
+          description: How long an order waits for its approval before it is rejected and compensated (a durable timer).
+        coolingOff:
+          title: Cooling-off period
+          type: string
+          default: 5m
+          pattern: '^[0-9]+(s|m|h|d)$'
+          description: After payment, how long the customer can still cancel (the cancelOrder signal) before the order ships.
+        replicas:
+          title: Worker replicas
+          type: integer
+          default: 1
+          minimum: 1
+          maximum: 5
+          description: Pods polling the task queue in dev and test; prod runs at least two.
+        withCanvasWorkflow:
+          title: No-code canvas workflow
+          type: boolean
+          default: true
+          description: >-
+            Also ship a DurableWorkflow (deploy/base/workflows/), written in Argo's
+            DAG vocabulary (the Workflows canvas's), that runs this worker's saga
+            through the platform's interpreter: a fulfilment smoke check to start
+            after every promotion.
+
+    - title: Repository
+      required: [repoUrl]
+      properties:
+        repoUrl:
+          title: Repository Location
+          type: string
+          ui:field: RepoUrlPicker
+          ui:options:
+            allowedHosts:
+              - adhar.localtest.me:8443
+
+    - title: Operations
+      description: Operational metadata used by the catalog, the alerts and the platform scorecard.
+      properties:
+        lifecycle:
+          title: Lifecycle
+          type: string
+          description: experimental while it is being built, production once it is GA, deprecated when it is being retired.
+          enum: [experimental, production, deprecated]
+          default: experimental
+        tier:
+          title: Tier
+          type: string
+          description: How much the business depends on it; sets alert severity.
+          enum: [critical, high, standard, low]
+          default: standard
+        docsUrl:
+          title: Documentation URL
+          type: string
+          description: Leave empty to point at the repository's docs/ folder.
+          default: ""
+        runbookUrl:
+          title: Runbook URL
+          type: string
+          description: What to do when it pages. Linked from the catalog and the scorecard.
+          default: ""
+        oncall:
+          title: On-call
+          type: string
+          description: Team or channel paged for this worker, e.g. "#team-orders-oncall".
+          default: ""
+        enableAlerts:
+          title: Alert on restarts, unavailable pods and failing workflows
+          type: boolean
+          description: >-
+            Ships a PrometheusRule with the worker (adhar.io/alerts). The
+            DurableWorker adds the platform's own two (worker down, workflow
+            task failures) either way.
+          default: true
+        enablePdb:
+          title: PodDisruptionBudget
+          type: boolean
+          description: Keeps at least one worker polling through node drains and upgrades.
+          default: true
+
+  steps:
+    - id: template
+      name: Generate the worker
+      action: fetch:template
+      input:
+        url: ./skeleton
+        values:
+          name: ${{ parameters.name }}
+          description: ${{ parameters.description }}
+          owner: ${{ parameters.owner }}
+          approvalThreshold: ${{ parameters.approvalThreshold or 1000 }}
+          approvalTimeout: ${{ parameters.approvalTimeout or '72h' }}
+          coolingOff: ${{ parameters.coolingOff or '5m' }}
+          replicas: ${{ parameters.replicas or 1 }}
+          withCanvasWorkflow: ${{ parameters.withCanvasWorkflow }}
+          lifecycle: ${{ parameters.lifecycle }}
+          tier: ${{ parameters.tier }}
+          docsUrl: ${{ parameters.docsUrl }}
+          runbookUrl: ${{ parameters.runbookUrl }}
+          oncall: ${{ parameters.oncall }}
+          enableAlerts: ${{ parameters.enableAlerts }}
+          enablePdb: ${{ parameters.enablePdb }}
+          # The application's own HTTP port (the Adhar Kit's web server). The
+          # worker serves no business endpoints: health and metrics are on the
+          # management port 9464, named `metrics` for the DurableWorker's PodMonitor.
+          port: 8080
+          gitOwner: ${{ (parameters.repoUrl | parseRepoUrl).owner }}
+          repoName: ${{ (parameters.repoUrl | parseRepoUrl).repo }}
+          giteaHost: ${{ (parameters.repoUrl | parseRepoUrl).host }}
+
+    - id: publish
+      name: Publish to Gitea
+      action: publish:gitea
+      input:
+        description: ${{ parameters.description }}
+        repoUrl: ${{ parameters.repoUrl }}
+        defaultBranch: main
+
+    - id: create-argocd-app
+      name: Create ArgoCD deployment
+      action: adhar:create-argocd-app
+      input:
+        appName: ${{ parameters.name }}
+        appNamespace: adhar-system
+        argoInstance: local
+        projectName: default
+        repoUrl: ${{ steps.publish.output.remoteUrl }}
+        path: "deploy"
+
+    - id: register
+      name: Register in catalog
+      action: catalog:register
+      input:
+        repoContentsUrl: ${{ steps.publish.output.repoContentsUrl }}
+        catalogInfoPath: '/catalog-info.yaml'
+
+  output:
+    links:
+      - title: Source repository
+        url: ${{ steps.publish.output.remoteUrl }}
+      - title: Open in catalog
+        icon: catalog
+        entityRef: ${{ steps.register.output.entityRef }}

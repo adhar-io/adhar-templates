@@ -1,0 +1,35 @@
+# Local Temporal for `mvn spring-boot:run` - the development server, embedding
+# the server version the platform runs, on the localhost port
+# application.properties falls back to when the cluster's ADHAR_TEMPORAL_*
+# environment is absent.
+#
+#   docker compose up -d
+#   mvn spring-boot:run
+#   open http://localhost:8233          # every run's history, live
+#
+# This is the one place you hold Temporal WRITE yourself: the platform's server
+# grants people read only, and every action there is a Kubernetes object
+# (docs/operations.md). Drive the local worker with the Temporal CLI in the
+# container, e.g.
+#   docker compose exec temporal temporal workflow start --type OrderFulfilment --task-queue ${{ values.name }} \
+#     --input '{"orderId":"A-1","customerId":"c-1","sku":"BOOK-1","quantity":2,"amount":2500}'
+services:
+  temporal:
+    image: temporalio/temporal:1.10.1
+    command:
+      - server
+      - start-dev
+      - --ip
+      - 0.0.0.0
+      # The search attribute the platform sets on the runs it starts (the
+      # approval check reads it).
+      - --search-attribute
+      - AdharSubmitter=Keyword
+    ports:
+      - "7233:7233"
+      - "8233:8233"
+    healthcheck:
+      test: ["CMD", "temporal", "operator", "cluster", "health", "--address", "localhost:7233"]
+      interval: 5s
+      timeout: 5s
+      retries: 20

@@ -58,8 +58,14 @@ git identity and your editors survive a stop.
   toolchain, with the reason in `DEVCONTAINER-FAILED.md` at the top of the folder,
   in the dashboard's "Dev container" row and in each new terminal. Fix it, push or
   edit, and restart the workspace: every start tries again.
-- **What does not apply there**: `forwardPorts` (use Coder's port forwarding or
-  code-server's), `runArgs` and `mounts`, and anything that needs a Docker engine.
+- **What does not apply there**: `forwardPorts`, `runArgs` and `mounts`, and
+  anything that needs a Docker engine. A dev server needs no forwarding: every
+  port that listens opens on its own URL,
+  `https://<port>--main--<workspace>--<you>.coder.<platform host>/`, from the
+  ports button on the workspace page in Coder, code-server's **Ports** view or
+  "Open in Browser" prompt, or the Console's environment drawer; `npm run dev`
+  works there as shipped, live reload included. Not code-server's
+  `/proxy/<port>/` path: a dev server's absolute asset paths escape it.
   The `docker` command is installed but nothing answers it, so run `mvn test`
   rather than Testcontainers' `mvn verify`, and let app-ci run the integration
   tests.

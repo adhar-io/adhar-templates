@@ -67,6 +67,7 @@ tree with `dev`, `test` and `prod` overlays) and an Argo CD Application.
 | [`springboot-web-service`](templates/springboot-web-service) | Java 25 · Spring Boot 4 · Adhar Kit | Postgres · Valkey · Kafka (each optional) | ⭐ Recommended Java golden path, Keycloak JWT auth, optional in-service batch jobs (clustered Quartz), `compose.yaml` for local dev |
 | [`springboot-batch-service`](templates/springboot-batch-service) | Java 25 · Spring Batch 6 · Adhar Kit · `BatchJob` (`platform.adhar.io/v1alpha1`) | Postgres (always: the JobRepository) · Kafka (optional) | ⭐ Recommended batch golden path: cron or on-demand runs, started from the Console or `adhar batch run`, restart from the last commit, alerts on failed, late, stuck and OOM-killed runs |
 | [`springboot-batch-partitioned`](templates/springboot-batch-partitioned) | Java 25 · Spring Batch 6 · Adhar Kit · `BatchJob` (`mode: partitioned`) | Postgres (always: JobRepository + partition channel) | One run over a manager and N worker pods (a Volcano gang, or an Indexed Job), key-range partitions, restarts re-run only unfinished partitions |
+| [`springboot-temporal-worker`](templates/springboot-temporal-worker) | Java 25 · Spring Boot 4 · Temporal Java SDK 1.41 · Adhar Kit · `DurableWorker` (`platform.adhar.io/v1alpha1`) | The platform's Temporal (its own namespace per environment) | ⭐ Durable workflow golden path: an order saga with retries, an approval Update, a cancel signal, durable timers and compensation; TLS and a per-worker Keycloak token; replay-tested; optional no-code canvas workflow |
 | [`springboot-hexagon-service`](templates/springboot-hexagon-service) | Java 25 · Spring Boot 4 · Adhar Kit | Postgres (optional) | Ports and adapters layout, Keycloak JWT auth |
 | [`springboot-gateway-service`](templates/springboot-gateway-service) | Java 25 · Spring Cloud Gateway (WebFlux) · Adhar Kit | Valkey for rate limiting (optional) | API gateway: JWT auth, rate limits, circuit breakers, load shedding |
 | [`quarkus-web-service`](templates/quarkus-web-service) | Java 21 · Quarkus 3 | Postgres (optional) | Fast startup, low memory |
@@ -215,6 +216,42 @@ commit, not run twice. Operators can pause a job without a commit through the
 Both use `adhar-kit-batch`, which refuses an in-memory JobRepository, and both
 ship `compose.yaml` for local runs. They have no HTTP route, so they ship no
 `perf/`, no `api/openapi.yaml` and no chaos experiments.
+
+## Durable workflows: a Temporal worker on the DurableWorker API
+
+`springboot-temporal-worker` generates a long-running Temporal worker for work
+that lasts minutes to months: approvals, timers, signals and sagas. It follows
+the platform's model (design 0029): the repository declares one
+`DurableWorker` (`platform.adhar.io/v1alpha1`) in
+`deploy/base/durableworker.yaml`, and in each environment's namespace the
+platform composes from it:
+
+- the worker's **own Keycloak client** (`temporal-w-<namespace>-<name>`) holding
+  `<namespace>:write` and nothing else, and its secret;
+- the **connection** the Deployment `envFrom`s (`ADHAR_TEMPORAL_*`: the
+  frontend, its TLS name, the Temporal namespace, the task queue, the token
+  endpoint);
+- a **PodMonitor**, a **PrometheusRule** and an egress policy to the frontend
+  and Keycloak.
+
+The worker never chooses its namespace: it polls the Temporal namespace named
+after the Kubernetes namespace it runs in. The interpreter's namespace
+(`<namespace>.adhar`) is out of its reach, and people hold Temporal read only:
+runs are started, signalled and approved through `DurableRun`,
+`DurableRunAction` and `DurableApproval` objects created as the person. The
+declared `workflowTypes` are the catalogue the Console and the Workflows canvas
+offer; `DurableWorkerContractTest` keeps them equal to the code.
+
+| | |
+|---|---|
+| Sample workflow | `OrderFulfilment`: reserve, approve at or above a threshold (`approveOrder` Update, self-approval refused), charge, cooling-off timer (`cancelOrder` signal), ship; compensation in reverse on failure or cancellation |
+| Tests | `TestWorkflowEnvironment` unit tests with time skipping; a replay test over recorded histories; integration tests against a real Temporal server, including one configured as the platform's (TLS, JWT `permissions`, audience `temporal`) |
+| No-code path | optional `deploy/base/workflows/fulfilment-smoke.yaml`: a `DurableWorkflow` in Argo's DAG vocabulary that the platform's interpreter runs, calling the worker's workflow |
+| Local | `compose.yaml` runs Temporal's development server and UI |
+
+It needs the platform's `temporal` package, which is off by default; the
+generated `docs/operations.md` says how to turn it on. There is no HTTP route,
+so it ships no `perf/`, `api/openapi.yaml` or chaos experiments.
 
 ## Frontend apps: texts, content and telemetry
 
