@@ -131,11 +131,20 @@
 
   <!-- Also declared for dependency resolution; parent resolution uses
        settings.xml (BP_MAVEN_SETTINGS_PATH), which mirrors these to the same
-       Nexus group. The platform publishes adhar-kit to Nexus `maven-hosted`. -->
+       Nexus group. The platform publishes adhar-kit to Nexus `maven-hosted`.
+
+       `releases` is spelled out although it is Maven's default, for the CI
+       source scan: Trivy reads a repository only when it says
+       <enabled>true</enabled> (Trivy 0.58 pom.go), so without it Trivy looked
+       for adhar-kit-parent on Maven Central alone, could not inherit a single
+       managed version, and read the Temporal SDK's own POM instead - jackson-
+       databind 2.15.4 and micrometer-core 1.9.9, six HIGH findings for jars the
+       build never ships (it resolves 2.21.x and 1.18.x through the parent). -->
   <repositories>
     <repository>
       <id>adhar-nexus</id>
       <url>http://nexus.adhar-system.svc.cluster.local:8081/repository/maven-public/</url>
+      <releases><enabled>true</enabled></releases>
     </repository>
   </repositories>
   <pluginRepositories>

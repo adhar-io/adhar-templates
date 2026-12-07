@@ -167,20 +167,15 @@
     </dependency>
   </dependencies>
 
-  <!-- One Resilience4j version. Spring Cloud CircuitBreaker 5.0 (the 2025.1
-       train) is built against Resilience4j 2.3.0, and so is adhar-kit-resilience,
-       but adhar-kit-bom pins resilience4j-spring-boot3 alone at 2.4.0 — a jar
-       from one release calling into another's internals. The BOM here takes
-       precedence over the parent's; move it in step with Spring Cloud. -->
+  <!-- Resilience4j takes its version from the parent: adhar-kit-bom imports
+       Spring Cloud 2026.0 (CircuitBreaker 5.1, built on Resilience4j 2.4.0 and
+       bringing resilience4j-spring-boot4) and resilience4j-bom 2.4.0, so every
+       Resilience4j jar is one release. Do not import a resilience4j-bom here: the
+       2.3.0 one that used to be here outranked the parent's, moved the core jars
+       back to 2.3.0 and could not move resilience4j-spring-boot4 (2.3.0 has
+       none), which left two releases on the classpath. -->
   <dependencyManagement>
     <dependencies>
-      <dependency>
-        <groupId>io.github.resilience4j</groupId>
-        <artifactId>resilience4j-bom</artifactId>
-        <version>2.3.0</version>
-        <type>pom</type>
-        <scope>import</scope>
-      </dependency>
       <!-- Security floor above adhar-kit-parent 0.1.0: HIGH CVE-2026-102554,
            com.google.guava:guava 32.1.2-jre (via adhar-kit-core; the parent's
            Vert.x BOM manages it down from the kit's own version) -> 33.7.2-jre.
