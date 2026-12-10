@@ -1,0 +1,157 @@
+{%- if values.withWorkflows and values.withDatabase %}
+# An app workflow (design 0026 §5.3): a WorkflowTemplate that ships with the
+# service and reaches each environment the way the image does. This directory
+# is listed by deploy/base/workflows/kustomization.yaml, which
+# deploy/base/kustomization.yaml includes, so Kargo promotes this template dev
+# -> test -> prod with the freight. In test and prod the platform admits
+# workflow definitions only from Argo CD (Kyverno
+# adhar-workflow-definitions-gitops-only): change it here, never with kubectl.
+#
+# What it does: checks that the service's database is reachable and in the
+# shape the service expects, from inside the environment's namespace —
+#   * connects with the credential CloudNativePG minted for the app
+#     (Secret ${{ values.name }}-db-app, key `uri`), retrying while the
+#     database is still starting;
+#   * confirms every table named in `requiredTables` exists;
+#   * reports the migration tool's history if the database has one: Flyway's
+#     flyway_schema_history (and FAILS on a failed migration), Liquibase's
+#     databasechangelog, Alembic's alembic_version. This service creates its
+#     schema with Hibernate (`spring.jpa.hibernate.ddl-auto`), so it has none
+#     until a migration tool is added; the check then reports "migration
+#     history: none" and passes on the tables alone.
+# It reads; it never writes to the database.
+#
+# Run it from the console (Workflows -> Templates) or the CLI:
+#   adhar workflow submit --from template/${{ values.name }}-db-migration-check \
+#     -n <project>-<env> -p requiredTables=orders,customers --watch
+# A Workflow in an application namespace must start a saved template (Kyverno
+# adhar-workflows-reference-templates); this is one.
+#
+# Identity: no serviceAccountName. The platform's workflow defaults run every
+# pod as `adhar-workflow`, which may read but not list Secrets; the database
+# credential reaches the pod as an environment variable that the kubelet
+# resolves, never through the API.
+apiVersion: argoproj.io/v1alpha1
+kind: WorkflowTemplate
+metadata:
+  name: ${{ values.name }}-db-migration-check
+  labels:
+    app: ${{ values.name }}
+    adhar.io/application: ${{ values.name }}
+  annotations:
+    workflows.argoproj.io/title: Database migration check
+    workflows.argoproj.io/description: >-
+      Checks that ${{ values.name }}'s PostgreSQL is reachable, has the required
+      tables and no failed migration. Read-only.
+spec:
+  entrypoint: check
+  activeDeadlineSeconds: 600
+  arguments:
+    parameters:
+      - name: requiredTables
+        description: >-
+          Comma-separated tables that must exist, optionally schema-qualified
+          (orders,billing.invoices). Empty checks connectivity and migration
+          history only.
+        value: ""
+  templates:
+    - name: check
+      inputs:
+        parameters:
+          - name: requiredTables
+      retryStrategy:
+        limit: "2"
+        retryPolicy: OnError
+      script:
+        # Pinned: postgres:18.4-alpine (published 2026-07-07). Only psql is used;
+        # a newer client talks to every older server the cluster may run.
+        image: postgres:18.4-alpine
+        command: [bash]
+        env:
+          - name: DATABASE_URL
+            valueFrom:
+              secretKeyRef:
+                name: ${{ values.name }}-db-app
+                key: uri
+          - name: REQUIRED_TABLES
+            value: "{{inputs.parameters.requiredTables}}"
+          - name: PGCONNECT_TIMEOUT
+            value: "10"
+        securityContext:
+          runAsNonRoot: true
+          runAsUser: 70
+          runAsGroup: 70
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+          capabilities:
+            drop: [ALL]
+        resources:
+          requests:
+            cpu: 20m
+            memory: 32Mi
+          limits:
+            memory: 64Mi
+        source: |
+          set -euo pipefail
+          export PSQLRC=/dev/null
+          q() { psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 -Atq "$@"; }
+
+          for attempt in 1 2 3 4 5 6; do
+            if err="$(q -c 'select 1' 2>&1 >/dev/null)"; then break; fi
+            if [ "$attempt" = 6 ]; then
+              echo "FAIL: the database refused six connection attempts: $err"
+              exit 1
+            fi
+            sleep 10
+          done
+          echo "connected: $(q -c "select current_database() || ' as ' || current_user || ', PostgreSQL ' || current_setting('server_version')")"
+
+          missing=0
+          while IFS= read -r raw; do
+            t="$(echo "$raw" | tr -d '[:space:]')"
+            [ -n "$t" ] || continue
+            # The name travels as a psql variable quoted with :'t', never
+            # spliced into the SQL text.
+            if ! found="$(q -v t="$t" 2>&1 <<'SQL'
+          select to_regclass(:'t') is not null;
+          SQL
+          )"; then
+              echo "table $t: NOT A TABLE NAME (${found#ERROR:  })"
+              missing=$((missing + 1))
+            elif [ "$found" = t ]; then
+              echo "table $t: present"
+            else
+              echo "table $t: MISSING"
+              missing=$((missing + 1))
+            fi
+          done < <(tr ',' '\n' <<< "$REQUIRED_TABLES")
+
+          history=none
+          has() {
+            q -v t="$1" <<'SQL'
+          select exists (select 1 from information_schema.tables
+                         where table_name = :'t' and table_schema = any (current_schemas(false)));
+          SQL
+          }
+          failed=0
+          if [ "$(has flyway_schema_history)" = t ]; then
+            history="flyway, latest $(q -c "select coalesce((select version from flyway_schema_history where success and version is not null order by installed_rank desc limit 1), 'baseline')")"
+            failed="$(q -c 'select count(*) from flyway_schema_history where not success')"
+          elif [ "$(has databasechangelog)" = t ]; then
+            history="liquibase, $(q -c 'select count(*) from databasechangelog') changesets, last $(q -c "select coalesce((select id from databasechangelog order by orderexecuted desc limit 1), 'none')")"
+          elif [ "$(has alembic_version)" = t ]; then
+            history="alembic, head $(q -c "select coalesce(string_agg(version_num, ','), 'empty') from alembic_version")"
+          fi
+          echo "migration history: $history"
+
+          if [ "$failed" != 0 ]; then
+            echo "FAIL: $failed failed Flyway migration(s):"
+            q -c "select coalesce(version, '(repeatable)') || ' ' || description from flyway_schema_history where not success order by installed_rank"
+            exit 1
+          fi
+          if [ "$missing" != 0 ]; then
+            echo "FAIL: $missing required table(s) missing"
+            exit 1
+          fi
+          echo "OK"
+{%- endif %}

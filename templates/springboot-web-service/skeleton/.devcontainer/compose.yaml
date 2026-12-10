@@ -5,7 +5,7 @@
 # this container. This joins each service to the container's own network
 # instead: they answer on localhost here, exactly as compose.yaml promises on a
 # laptop. Outside the container, compose.yaml alone applies.
-{%- if not (values.withDatabase or values.withCache or values.withKafka) %}
+{%- if not (values.withDatabase or values.withCache or values.withKafka or values.withTemporal) %}
 services: {}
 {%- else %}
 services:
@@ -22,6 +22,11 @@ services:
 {%- endif %}
 {%- if values.withKafka %}
   kafka:
+    network_mode: "container:${HOSTNAME:?run docker compose inside the development container}"
+    ports: !reset []
+{%- endif %}
+{%- if values.withTemporal %}
+  temporal:
     network_mode: "container:${HOSTNAME:?run docker compose inside the development container}"
     ports: !reset []
 {%- endif %}

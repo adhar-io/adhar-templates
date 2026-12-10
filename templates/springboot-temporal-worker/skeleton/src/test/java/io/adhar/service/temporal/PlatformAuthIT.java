@@ -3,6 +3,9 @@ package io.adhar.service.temporal;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.adhar.kit.temporal.auth.AdharTemporalAuthPlugin;
+import com.adhar.kit.temporal.auth.ClientCredentialsSupplier;
+import com.adhar.kit.temporal.config.AdharTemporalProperties;
 import io.adhar.service.orders.OrderFulfilmentWorkflow;
 import io.adhar.service.orders.OrderRequest;
 import io.adhar.service.orders.OrderResult;
@@ -18,6 +21,8 @@ import io.temporal.api.workflowservice.v1.RegisterNamespaceRequest;
 import io.temporal.api.workflowservice.v1.StartWorkflowExecutionRequest;
 import io.temporal.client.WorkflowClient;
 import io.temporal.client.WorkflowOptions;
+import io.temporal.client.WorkflowStub;
+import io.temporal.common.SearchAttributeKey;
 import io.temporal.serviceclient.OperatorServiceStubs;
 import io.temporal.serviceclient.OperatorServiceStubsOptions;
 import io.temporal.serviceclient.SimpleSslContextBuilder;
@@ -97,6 +102,9 @@ class PlatformAuthIT {
     @Value("${local.management.port}")
     int managementPort;
 
+    @Value("${spring.application.name}")
+    String application;
+
     @Test
     void theWorkerRunsWorkflowsWithItsOwnTokenOverTls() {
         OrderFulfilmentWorkflow order = client.newWorkflowStub(OrderFulfilmentWorkflow.class,
@@ -106,6 +114,10 @@ class PlatformAuthIT {
 
         assertThat(result.status()).isEqualTo(OrderStatus.COMPLETED);
         assertThat(PLATFORM.keycloak().tokensIssued()).isPositive();
+        // adhar-kit-temporal stamps the search attributes the TemporalNamespace
+        // registers, so the Console can find this application's runs.
+        assertThat(WorkflowStub.fromTyped(order).describe().getTypedSearchAttributes()
+                .get(SearchAttributeKey.forKeyword("AdharApplication"))).isEqualTo(application);
     }
 
     @Test
@@ -120,8 +132,7 @@ class PlatformAuthIT {
 
     @Test
     void theWorkersTokenDoesNotReachTheInterpretersNamespace() {
-        String workerToken = new ClientCredentialsTokenSupplier(new PlatformTemporalProperties.Oidc(
-                PLATFORM.keycloak().tokenUrl(), CLIENT, PLATFORM.secretFile().toString())).supply();
+        String workerToken = new ClientCredentialsSupplier(oidc()).supply();
         WorkflowServiceStubs stubs = PLATFORM.stubs(workerToken);
         try {
             assertThat(stubs.blockingStub().describeNamespace(describe(NAMESPACE)).getNamespaceInfo().getName()).isEqualTo(NAMESPACE);
@@ -163,13 +174,13 @@ class PlatformAuthIT {
         // The worker's own connection code, trusting a CA that did not sign this
         // server: the handshake must fail before any token is sent.
         TestPki stranger = TestPki.create(PLATFORM.dir().resolve("stranger"));
-        PlatformTemporalProperties properties = new PlatformTemporalProperties(queue,
-                new PlatformTemporalProperties.Tls(true, TestPki.SERVER_NAME, stranger.caFile().toString()),
-                new PlatformTemporalProperties.Oidc(PLATFORM.keycloak().tokenUrl(), CLIENT, PLATFORM.secretFile().toString()));
-        WorkflowServiceStubs stubs = WorkflowServiceStubs.newServiceStubs(
-                new PlatformConnection(properties, new ClientCredentialsTokenSupplier(properties.oidc()))
-                        .customize(WorkflowServiceStubsOptions.newBuilder().setTarget(PLATFORM.address()))
-                        .build());
+        AdharTemporalProperties.Tls tls = new AdharTemporalProperties.Tls();
+        tls.setEnabled(true);
+        tls.setServerName(TestPki.SERVER_NAME);
+        tls.setCaFile(stranger.caFile().toString());
+        WorkflowServiceStubsOptions.Builder options = WorkflowServiceStubsOptions.newBuilder().setTarget(PLATFORM.address());
+        new AdharTemporalAuthPlugin(tls, new ClientCredentialsSupplier(oidc())).configureServiceStubs(options);
+        WorkflowServiceStubs stubs = WorkflowServiceStubs.newServiceStubs(options.build());
         try {
             assertThatThrownBy(() -> stubs.blockingStub().describeNamespace(describe(NAMESPACE)))
                     .isInstanceOfSatisfying(StatusRuntimeException.class,
@@ -177,6 +188,15 @@ class PlatformAuthIT {
         } finally {
             stubs.shutdownNow();
         }
+    }
+
+    /** The worker's Keycloak client, as ADHAR_TEMPORAL_OIDC_* configure it. */
+    private static AdharTemporalProperties.Oidc oidc() {
+        AdharTemporalProperties.Oidc oidc = new AdharTemporalProperties.Oidc();
+        oidc.setTokenUrl(PLATFORM.keycloak().tokenUrl());
+        oidc.setClientId(CLIENT);
+        oidc.setClientSecretFile(PLATFORM.secretFile().toString());
+        return oidc;
     }
 
     private static DescribeNamespaceRequest describe(String namespace) {
@@ -192,7 +212,8 @@ class PlatformAuthIT {
      * The platform in miniature: a CA, a Keycloak issuing the worker's client its
      * token, and a Temporal server trusting that Keycloak, with the namespace pair
      * a Project's TemporalNamespace provisions ({@code <ns>} and {@code <ns>.adhar})
-     * and the search attribute the platform sets on the runs it starts.
+     * and its search attributes: the one the platform sets on the runs it starts,
+     * and the two adhar-kit-temporal stamps on every run a service starts.
      */
     record Platform(Path dir, TestPki pki, FakeKeycloak keycloak, GenericContainer<?> server, Path secretFile) {
 
@@ -259,7 +280,9 @@ class PlatformAuthIT {
                     }
                 }
                 operator.blockingStub().addSearchAttributes(AddSearchAttributesRequest.newBuilder().setNamespace(NAMESPACE)
-                        .putSearchAttributes("AdharSubmitter", IndexedValueType.INDEXED_VALUE_TYPE_KEYWORD).build());
+                        .putSearchAttributes("AdharSubmitter", IndexedValueType.INDEXED_VALUE_TYPE_KEYWORD)
+                        .putSearchAttributes("AdharApplication", IndexedValueType.INDEXED_VALUE_TYPE_KEYWORD)
+                        .putSearchAttributes("AdharEnvironment", IndexedValueType.INDEXED_VALUE_TYPE_KEYWORD).build());
             } finally {
                 operator.shutdownNow();
                 stubs.shutdownNow();
@@ -268,7 +291,7 @@ class PlatformAuthIT {
 
         private static void secure(io.temporal.serviceclient.ServiceStubsOptions.Builder<?> options, Path ca) {
             try {
-                options.setSslContext(SimpleSslContextBuilder.noKeyOrCertChain().setTrustManager(PlatformConnection.trustManager(ca)).build());
+                options.setSslContext(SimpleSslContextBuilder.noKeyOrCertChain().setTrustManager(AdharTemporalAuthPlugin.trustManager(ca)).build());
             } catch (Exception e) {
                 throw new IllegalStateException(e);
             }

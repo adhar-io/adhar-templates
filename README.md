@@ -64,7 +64,7 @@ tree with `dev`, `test` and `prod` overlays) and an Argo CD Application.
 
 | Template | Stack | Backing services | Highlights |
 |---|---|---|---|
-| [`springboot-web-service`](templates/springboot-web-service) | Java 25 · Spring Boot 4 · Adhar Kit | Postgres · Valkey · Kafka (each optional) | ⭐ Recommended Java golden path, Keycloak JWT auth, optional in-service batch jobs (clustered Quartz), `compose.yaml` for local dev |
+| [`springboot-web-service`](templates/springboot-web-service) | Java 25 · Spring Boot 4 · Adhar Kit | Postgres · Valkey · Kafka · Temporal client (each optional) | ⭐ Recommended Java golden path, Keycloak JWT auth, optional in-service batch jobs (clustered Quartz), optional Temporal client (`withTemporal`: start durable workflows as the service), app workflows in `deploy/base/workflows/` with an optional database-check example (`withWorkflows`), `compose.yaml` for local dev |
 | [`springboot-batch-service`](templates/springboot-batch-service) | Java 25 · Spring Batch 6 · Adhar Kit · `BatchJob` (`platform.adhar.io/v1alpha1`) | Postgres (always: the JobRepository) · Kafka (optional) | ⭐ Recommended batch golden path: cron or on-demand runs, started from the Console or `adhar batch run`, restart from the last commit, alerts on failed, late, stuck and OOM-killed runs |
 | [`springboot-batch-partitioned`](templates/springboot-batch-partitioned) | Java 25 · Spring Batch 6 · Adhar Kit · `BatchJob` (`mode: partitioned`) | Postgres (always: JobRepository + partition channel) | One run over a manager and N worker pods (a Volcano gang, or an Indexed Job), key-range partitions, restarts re-run only unfinished partitions |
 | [`springboot-temporal-worker`](templates/springboot-temporal-worker) | Java 25 · Spring Boot 4 · Temporal Java SDK 1.41 · Adhar Kit · `DurableWorker` (`platform.adhar.io/v1alpha1`) | The platform's Temporal (its own namespace per environment) | ⭐ Durable workflow golden path: an order saga with retries, an approval Update, a cancel signal, durable timers and compensation; TLS and a per-worker Keycloak token; replay-tested; optional no-code canvas workflow |
@@ -73,7 +73,7 @@ tree with `dev`, `test` and `prod` overlays) and an Argo CD Application.
 | [`quarkus-web-service`](templates/quarkus-web-service) | Java 21 · Quarkus 3 | Postgres (optional) | Fast startup, low memory |
 | [`nodejs-web-service`](templates/nodejs-web-service) | Node.js 24 · TypeScript · Express | Postgres (optional) | |
 | [`go-web-service`](templates/go-web-service) | Go 1.25 · net/http | Postgres (optional) | Minimal image, OTel built in |
-| [`python-web-service`](templates/python-web-service) | Python · Flask · gunicorn | Postgres (optional) | |
+| [`python-web-service`](templates/python-web-service) | Python · Flask · gunicorn | Postgres (optional) | App workflows in `deploy/base/workflows/` with an optional database-check example (`withWorkflows`) |
 | [`function-java-service`](templates/function-java-service) | Java 21 · Function XR (`platform.adhar.io/v1alpha1`) | | Java serverless function workload with Knative scale-to-zero + on-demand autoscaling |
 | [`function-nodejs-service`](templates/function-nodejs-service) | Node.js 24 · TypeScript · Function XR (`platform.adhar.io/v1alpha1`) | | Node.js serverless function workload with Knative scale-to-zero + on-demand autoscaling |
 | [`function-deno-service`](templates/function-deno-service) | Deno 2 · TypeScript (the image runs it on Node.js 24) · Function XR (`platform.adhar.io/v1alpha1`) | | Deno serverless function workload with Knative scale-to-zero + on-demand autoscaling |
@@ -245,7 +245,8 @@ offer; `DurableWorkerContractTest` keeps them equal to the code.
 | | |
 |---|---|
 | Sample workflow | `OrderFulfilment`: reserve, approve at or above a threshold (`approveOrder` Update, self-approval refused), charge, cooling-off timer (`cancelOrder` signal), ship; compensation in reverse on failure or cancellation |
-| Tests | `TestWorkflowEnvironment` unit tests with time skipping; a replay test over recorded histories; integration tests against a real Temporal server, including one configured as the platform's (TLS, JWT `permissions`, audience `temporal`) |
+| Connection | `adhar-kit-temporal`: the `ADHAR_TEMPORAL_*` environment, TLS against the platform's CA, the worker's Keycloak token, readiness, graceful shutdown, search attributes; `AdharDurableWorkflows` to start a canvas workflow as the service |
+| Tests | `TestWorkflowEnvironment` unit tests with time skipping; `@AdharTemporalTest` for the whole worker; a replay test over recorded histories (`HistoryReplayer`); integration tests against a real Temporal server, including one configured as the platform's (TLS, JWT `permissions`, audience `temporal`) |
 | No-code path | optional `deploy/base/workflows/fulfilment-smoke.yaml`: a `DurableWorkflow` in Argo's DAG vocabulary that the platform's interpreter runs, calling the worker's workflow |
 | Local | `compose.yaml` runs Temporal's development server and UI |
 

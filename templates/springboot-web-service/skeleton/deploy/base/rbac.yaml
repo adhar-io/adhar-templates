@@ -82,3 +82,34 @@ subjects:
     name: ${{ values.name }}
     namespace: dev # patched per environment by deploy/envs/<env>
 {%- endif %}
+{%- if values.withTemporal %}
+# To request a CANVAS workflow run from this service (design 0029 §7.10), call
+# adhar-kit-temporal's AdharDurableWorkflows.start: it reads the DurableWorkflow,
+# computes its spec hash and creates a DurableRun as this ServiceAccount (the
+# platform's admission policy checks that spec.actor names it). Uncomment to
+# grant exactly that. Anything the service starts this way runs as the SERVICE,
+# so never let a caller choose the definition or its parameters unchecked.
+#
+# ---
+# apiVersion: rbac.authorization.k8s.io/v1
+# kind: Role
+# metadata:
+#   name: ${{ values.name }}-start-durable-runs
+# rules:
+#   - apiGroups: [workflows.adhar.io]
+#     resources: [durableworkflows]
+#     verbs: [get]
+#   - apiGroups: [workflows.adhar.io]
+#     resources: [durableruns]
+#     verbs: [create, get]
+# ---
+# apiVersion: rbac.authorization.k8s.io/v1
+# kind: RoleBinding
+# metadata:
+#   name: ${{ values.name }}-start-durable-runs
+# roleRef: {apiGroup: rbac.authorization.k8s.io, kind: Role, name: ${{ values.name }}-start-durable-runs}
+# subjects:
+#   - kind: ServiceAccount
+#     name: ${{ values.name }}
+#     namespace: dev # patch per environment in deploy/envs/<env>
+{%- endif %}

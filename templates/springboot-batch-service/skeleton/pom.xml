@@ -38,6 +38,14 @@
       <groupId>io.micrometer</groupId>
       <artifactId>micrometer-registry-otlp</artifactId>
     </dependency>
+    <!-- Spring Boot 4's OtlpMetricsExportAutoConfiguration is conditional on a class in this module
+         (OpenTelemetryProperties). Without it the registry above is on the classpath and never
+         wired: Spring falls back to an in-memory SimpleMeterRegistry and a run's metrics die with
+         its pod (seen live on EKS, 2026-12-10). -->
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-opentelemetry</artifactId>
+    </dependency>
     <dependency>
       <groupId>com.adhar.kit</groupId>
       <artifactId>adhar-kit-starter</artifactId>

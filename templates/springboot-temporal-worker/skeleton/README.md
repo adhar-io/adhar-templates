@@ -3,8 +3,9 @@
 ${{ values.description }}
 
 A durable workflow service on Adhar's Temporal, generated from the
-`springboot-temporal-worker` template: a Spring Boot worker (Adhar Kit, the
-Temporal Java SDK 1.41) running a sample **order-fulfilment saga**. It shows
+`springboot-temporal-worker` template: a Spring Boot worker (Adhar Kit with
+`adhar-kit-temporal`, the Temporal Java SDK 1.41) running a sample
+**order-fulfilment saga**. It shows
 every Temporal building block you are likely to need:
 
 | What | Where |
@@ -49,11 +50,11 @@ Temporal *write* yourself; on the platform nobody does (see below).
 | Test | Proves |
 |---|---|
 | `OrderFulfilmentWorkflowTest` | the saga on Temporal's time-skipping test server: approvals, rejections, the 72-hour timeout, cancellation, compensation order, retries |
-| `OrderFulfilmentReplayTest` | recorded runs (`src/test/resources/histories`) still replay on the current code: a change that would break a run in flight fails the build |
+| `OrderFulfilmentReplayTest` | recorded runs (`src/test/resources/histories`, through the kit's `HistoryReplayer`) still replay on the current code: a change that would break a run in flight fails the build |
 | `DurableWorkerContractTest` | `deploy/base/durableworker.yaml` declares exactly the workflow types, signals and Updates the code implements |
-| `OrderActivitiesImplTest`, `WorkerApplicationTest` | idempotent activities; the Spring wiring, readiness and metrics |
+| `OrderActivitiesImplTest`, `WorkerApplicationTest` | idempotent activities; the Spring wiring, readiness and metrics (`@AdharTemporalTest`: the in-process server, the platform's connection off) |
 | `DevServerIT` | the worker against a real Temporal server (Testcontainers), and the metrics `deploy/base/alerts.yaml` reads |
-| `PlatformAuthIT` | the worker against a server configured as the platform's: TLS, a Keycloak token whose `permissions` claim grants `<namespace>:write` and nothing else; no reach into the interpreter's `<namespace>.adhar`; read-only and token-less calls refused |
+| `PlatformAuthIT` | the worker against a server configured as the platform's, through `adhar-kit-temporal`: TLS, a Keycloak token whose `permissions` claim grants `<namespace>:write` and nothing else, the `AdharApplication` search attribute on its runs; no reach into the interpreter's `<namespace>.adhar`; read-only and token-less calls refused |
 
 ## On the platform
 
@@ -112,6 +113,11 @@ engine ships (design 0029, phase T2). The no-code
 `deploy/base/workflows/fulfilment-smoke.yaml` (if you chose it) runs the saga
 through the platform's interpreter: start it with a `DurableRun` naming it
 (`spec.definition: {name: ${{ values.name }}-smoke, specHash: <from adhar workflow lint>}`).
+
+The service can start a canvas workflow itself, as its own ServiceAccount:
+`AdharDurableWorkflows.start("<definition>", Map.of(...))` (from
+`adhar-kit-temporal`) reads the definition, computes its spec hash and creates
+the `DurableRun`. Grant the Role commented in `deploy/base/rbac.yaml` first.
 
 ## Changing the workflow
 

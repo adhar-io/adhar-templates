@@ -62,6 +62,9 @@ metadata:
 {%- if values.withKafka %}
     - kafka
 {%- endif %}
+{%- if values.withTemporal %}
+    - temporal
+{%- endif %}
 spec:
   type: service
   lifecycle: ${{ values.lifecycle or 'experimental' }}

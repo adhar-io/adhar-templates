@@ -33,12 +33,17 @@ Deployment ${{ values.name }} ── envFrom ConfigMap, mounts Secret + ConfigMa
 temporal-frontend.adhar-system:7233 ── authorises on the token's `permissions` claim, audience `temporal`
 ```
 
-`io.adhar.service.temporal` is the connection: `PlatformTemporalProperties`
-(the environment, and the configurations it refuses), `ClientCredentialsTokenSupplier`
-(the token), `PlatformConnection` (TLS and the bearer on the client the Temporal
-Spring Boot starter builds), `TemporalHealthIndicator` (readiness) and
-`GracefulWorkerShutdown`. It is what the planned `adhar-kit-temporal` module
-will provide; until then the service carries it.
+The connection is `adhar-kit-temporal`, not code in this service: it maps the
+`ADHAR_TEMPORAL_*` environment onto Temporal's Spring Boot starter, refuses a
+configuration that would send the token in clear text or trust an unverified
+frontend, puts TLS (the platform's CA, the frontend's server name) and the
+worker's Keycloak token (`client_credentials`, refreshed a minute before it
+expires) on the client the starter builds, stamps the `AdharApplication` and
+`AdharEnvironment` search attributes on the runs the service starts, reports
+readiness as the `temporal` health indicator and, on shutdown, stops polling
+before giving running tasks `adhar.temporal.shutdown-timeout` to finish.
+`PlatformAuthIT` runs all of it against a Temporal server configured as the
+platform's.
 
 ## The saga
 

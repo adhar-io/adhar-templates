@@ -74,6 +74,20 @@ spec:
           description: >-
             Creates a managed CloudNativePG Postgres cluster and injects its
             connection string into the app as DATABASE_URL.
+        # Design 0026 §5.3 (W3-T1): an app workflow that ships with the service
+        # in deploy/base/workflows/ and is promoted with it. Opt-in: it needs
+        # the platform's Argo Workflows, which the local profile leaves off, and
+        # a WorkflowTemplate on a cluster without that CRD fails the whole sync.
+        withWorkflows:
+          title: Database check workflow (Argo Workflows)
+          type: boolean
+          default: false
+          description: >-
+            Adds a WorkflowTemplate that checks the service's PostgreSQL from
+            inside each environment — reachable, required tables present, no
+            failed migration — runnable from the console or `adhar workflow
+            submit`. Needs the database and a platform with Argo Workflows
+            enabled.
 
     - title: Repository
       required: [repoUrl]
@@ -191,6 +205,7 @@ spec:
           chaosTesting: ${{ parameters.chaosTesting }}
           chaosExperiments: ${{ parameters.chaosExperiments }}
           withDatabase: ${{ parameters.withDatabase }}
+          withWorkflows: ${{ parameters.withWorkflows }}
           # LOCAL-DEVELOPMENT FALLBACK ONLY. The scaffolder overrides this with
           # the platform's real base domain before rendering (the Console in
           # apps/console/app/server/scaffolder.ts, the CLI in cmd/apps/scaffold.go),

@@ -10,6 +10,7 @@ A **Spring Boot (Web MVC)** service scaffolded from the Adhar `springboot-web-se
 | --- | --- |
 | Application source | `pom.xml` — the build; `settings.xml` points Maven at the platform Nexus mirror. |
 | Kubernetes manifests | `deploy/` — Service, HTTPRoute, Argo Rollout{% if values.withDatabase %}, CloudNativePG Cluster{% endif %}{% if values.withCache %}, Valkey cache claim{% endif %}{% if values.withKafka %}, Kafka claim{% endif %} |
+| App workflows | `deploy/base/workflows/` — Argo Workflows definitions, promoted with the image (see the README) |
 | Local backing services | `compose.yaml` — `docker compose up -d` |
 | Build | the platform `app-ci` pipeline, on every push — nothing to define here |
 | Its HTTP interface | `api/openapi.yaml`, in the catalog as `${{ values.name }}-api` |
@@ -30,6 +31,7 @@ completes, and its repository is
 | PostgreSQL | {% if values.withDatabase %}**yes** — `deploy/database.yaml`{% else %}no{% endif %} | `SPRING_DATASOURCE_URL` / `_USERNAME` / `_PASSWORD` from the CloudNativePG Secret |
 | Valkey cache | {% if values.withCache %}**yes** — `deploy/cache.yaml`{% else %}no{% endif %} | `SPRING_DATA_REDIS_URL` from the `${{ values.name }}-cache-app` Secret |
 | Kafka | {% if values.withKafka %}**yes** — `deploy/kafka.yaml`, topic `${{ values.kafkaTopic }}`{% else %}no{% endif %} | `SPRING_KAFKA_BOOTSTRAP_SERVERS` |
+| Temporal (client) | {% if values.withTemporal %}**yes** — `deploy/base/durableworker.yaml`, `mode: client`{% else %}no{% endif %} | `ADHAR_TEMPORAL_*` from the `${{ values.name }}-temporal` ConfigMap; the token from the `temporal-w-${{ values.name }}` Secret |
 
 Nothing in the application holds a password: each credential is a Secret the
 platform generates, mounted by reference.

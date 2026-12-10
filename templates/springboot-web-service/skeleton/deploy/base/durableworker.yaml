@@ -1,0 +1,32 @@
+{%- if values.withTemporal %}
+# This service as a Temporal CLIENT, declared to the platform (design 0029 §6.5,
+# §10.3). In each environment's namespace the platform composes, from this one
+# object:
+#   * Keycloak client temporal-w-<namespace>-${{ values.name }} holding
+#     `<namespace>:write` (Temporal has no narrower role for starting, signalling
+#     and querying), its secret minted into Secret temporal-w-${{ values.name }}
+#     (mounted by deploy/base/rollout.yaml);
+#   * ConfigMap ${{ values.name }}-temporal, the ADHAR_TEMPORAL_* environment the
+#     Rollout envFroms, with ADHAR_TEMPORAL_MODE=client: adhar-kit-temporal starts
+#     no worker;
+#   * an egress policy to the Temporal frontend and Keycloak.
+# It works only in a namespace whose Project provisioned Temporal (the
+# platform's `temporal` package enabled); elsewhere the platform refuses it and
+# the pods wait for the ConfigMap.
+#
+# A client declares no workflowTypes: the catalogue belongs to the workers that
+# run them.
+apiVersion: platform.adhar.io/v1alpha1
+kind: DurableWorker
+metadata:
+  name: ${{ values.name }}
+  labels:
+    adhar.io/application: ${{ values.name }}
+  annotations:
+    # Before the Rollout: the pod mounts the Secret and ConfigMap this composes.
+    argocd.argoproj.io/sync-wave: "-1"
+spec:
+  parameters:
+    application: ${{ values.name }}
+    mode: client
+{%- endif %}

@@ -62,7 +62,13 @@ import com.intuit.karate.junit5.Karate;
         // account. They never sync, so the context fails with "Timeout waiting for
         // informers cache to be ready". The test runs the application as it runs on a
         // laptop; discovery itself runs in the deployed Rollout (deploy/base/rbac.yaml).
+{%- if values.withTemporal %}
+        // The Temporal client talks to the starter's in-process test server, so
+        // the tests need no Temporal of their own.
+        properties = {"spring.main.cloud-platform=none", "spring.temporal.test-server.enabled=true"})
+{%- else %}
         properties = "spring.main.cloud-platform=none")
+{%- endif %}
 @Import(TestcontainersConfiguration.class)
 class ApiIT {
 {%- if values.withAuth %}

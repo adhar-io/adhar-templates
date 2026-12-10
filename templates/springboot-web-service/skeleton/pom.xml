@@ -104,6 +104,18 @@
       <artifactId>spring-boot-starter-kafka</artifactId>
     </dependency>
 {%- endif %}
+{%- if values.withTemporal %}
+    <!-- A Temporal client (design 0029 §10.3): Temporal's Spring Boot starter
+         configured by the Adhar Kit for the platform - the DurableWorker's
+         ADHAR_TEMPORAL_* environment, TLS against the platform's CA and this
+         service's own Keycloak token - plus AdharDurableWorkflows, which requests
+         a canvas workflow run as this service. The SDK version comes from the
+         kit's BOM. -->
+    <dependency>
+      <groupId>com.adhar.kit</groupId>
+      <artifactId>adhar-kit-temporal</artifactId>
+    </dependency>
+{%- endif %}
 
     <!-- Integration tests (`mvn verify`, run by failsafe; `mvn test` never
          starts them). src/test/resources/karate holds Karate API tests that
@@ -134,6 +146,15 @@
     <dependency>
       <groupId>org.testcontainers</groupId>
       <artifactId>testcontainers-kafka</artifactId>
+      <scope>test</scope>
+    </dependency>
+{%- endif %}
+{%- if values.withTemporal %}
+    <!-- ApiIT runs the client against the Temporal starter's in-process test
+         server, so the integration tests need no Temporal of their own. -->
+    <dependency>
+      <groupId>io.temporal</groupId>
+      <artifactId>temporal-testing</artifactId>
       <scope>test</scope>
     </dependency>
 {%- endif %}

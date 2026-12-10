@@ -76,6 +76,67 @@ operators must run, stop and restart belongs in a platform `BatchJob` (the
 `springboot-batch-service` template) instead: an in-service run shares this
 pod with its request traffic, and a rollout stops it.
 {%- endif %}
+{%- if values.withTemporal %}
+
+## Durable workflows (Temporal client)
+
+This service starts, signals and queries durable workflows; it runs none
+itself. `deploy/base/durableworker.yaml` declares it to the platform as a
+`DurableWorker` with `mode: client`: in each environment the platform gives it
+its own Keycloak client and the `ADHAR_TEMPORAL_*` connection, and
+`adhar-kit-temporal` connects with TLS and that token. The Temporal namespace is
+the environment's; the service never chooses it.
+
+Start a workflow that a worker runs (for example a service scaffolded from
+`springboot-temporal-worker`) through the `WorkflowClient` bean, on that
+worker's task queue:
+
+```java
+OrderFulfilmentWorkflow order = workflowClient.newWorkflowStub(OrderFulfilmentWorkflow.class,
+        WorkflowOptions.newBuilder().setTaskQueue("orders").setWorkflowId("order-" + orderId).build());
+WorkflowClient.start(order::fulfil, request);
+```
+
+Or request a run of a canvas workflow (a `DurableWorkflow`) as this service,
+after granting the Role commented in `deploy/base/rbac.yaml`:
+
+```java
+DurableRunRef run = durableWorkflows.start("release-check", Map.of("version", version));
+```
+
+Either way the workflow runs with this SERVICE's identity, not the caller's:
+decide in the service who may cause which run. Locally, `docker compose up -d`
+starts Temporal's development server on `localhost:7233` (UI on
+`http://localhost:8233`); the API tests use the Temporal starter's in-process
+test server.
+{%- endif %}
+
+## Workflows
+
+`deploy/base/workflows/` holds this service's Argo Workflows definitions
+(WorkflowTemplates, CronWorkflows, WorkflowEventBindings), one file each,
+listed in that directory's `kustomization.yaml`. They deploy with the service
+and are promoted dev → test → prod with the image, so what runs in test and
+production is what was merged: there the platform admits workflow definitions
+only from Argo CD. Write the YAML here, or design one in the console's
+workflow designer and publish it into this directory. Runs use the
+`adhar-workflow` service account the platform provides in each environment;
+leave `serviceAccountName` unset. A definition here needs the platform's Argo
+Workflows (the `argo-workflows` package, off in the local profile): on a
+cluster without it the service's sync fails.
+{%- if values.withWorkflows and values.withDatabase %}
+
+`db-migration-check.yaml` is a working example. It checks the service's
+database from inside the environment: it connects with the credential
+CloudNativePG minted, confirms that the tables you name exist, and reports the
+migration history (Flyway, Liquibase or Alembic), failing on a failed Flyway
+migration. It only reads.
+
+```bash
+adhar workflow submit --from template/${{ values.name }}-db-migration-check \
+  -n <project>-dev -p requiredTables=<table>,<schema>.<table> --watch
+```
+{%- endif %}
 
 ## Endpoints
 
@@ -142,6 +203,10 @@ Change a controller and the file together.
 {%- if values.withKafka %}
     ├── kafka.yaml       # Strimzi Kafka + topic → SPRING_KAFKA_BOOTSTRAP_SERVERS
 {%- endif %}
+{%- if values.withTemporal %}
+    ├── durableworker.yaml # Temporal client: Keycloak client + ADHAR_TEMPORAL_* (mode: client)
+{%- endif %}
+    └── workflows/       # Argo Workflows definitions, promoted with the image
 ```
 
 ## Local development
@@ -149,8 +214,8 @@ Change a controller and the file together.
 Requires JDK 25 and Maven 3.9+.
 
 ```sh
-{%- if values.withDatabase or values.withCache or values.withKafka %}
-docker compose up -d          # Postgres / Valkey / Kafka on localhost
+{%- if values.withDatabase or values.withCache or values.withKafka or values.withTemporal %}
+docker compose up -d          # the backing services (and Temporal) on localhost
 {%- endif %}
 mvn -s settings.xml spring-boot:run
 ```

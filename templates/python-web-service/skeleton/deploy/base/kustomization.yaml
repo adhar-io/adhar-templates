@@ -10,6 +10,8 @@ resources:
   - rollout.yaml
   - service.yaml
   - resilience.yaml
+  # App workflows (Argo Workflows); see workflows/kustomization.yaml.
+  - workflows
 {%- if values.enablePdb %}
   - pdb.yaml
 {%- endif %}

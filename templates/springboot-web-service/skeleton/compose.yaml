@@ -3,7 +3,7 @@
 # falls back to when the cluster's environment variables are absent.
 #
 #   docker compose up -d
-{%- if not (values.withDatabase or values.withCache or values.withKafka) %}
+{%- if not (values.withDatabase or values.withCache or values.withKafka or values.withTemporal) %}
 #
 # This service was scaffolded without backing services, so there is nothing to
 # start yet. Add one here alongside its manifest in deploy/.
@@ -42,4 +42,15 @@ services:
       KAFKA_NUM_PARTITIONS: ${{ values.kafkaPartitions }}
     ports:
       - "9092:9092"
+{%- endif %}
+{%- if values.withTemporal %}
+  # Temporal's development server (the CLI embeds the server version the
+  # platform runs) for the durable workflows this service starts; its UI is on
+  # http://localhost:8233. Run the worker those workflows belong to beside it.
+  temporal:
+    image: temporalio/temporal:1.10.1
+    command: [server, start-dev, --ip, 0.0.0.0]
+    ports:
+      - "7233:7233"
+      - "8233:8233"
 {%- endif %}

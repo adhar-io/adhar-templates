@@ -20,13 +20,6 @@
   <name>${{ values.name }}</name>
   <description>${{ values.description }}</description>
 
-  <properties>
-    <!-- The Temporal Java SDK (design 0029 §10.1). Its Spring Boot starter has
-         supported Spring Boot 4 since 1.34.0; 1.41.1 fixes Updates hanging on
-         the time-skipping test server, which the unit tests rely on. -->
-    <temporal.version>1.41.1</temporal.version>
-  </properties>
-
   <dependencies>
     <!-- Batteries-included starter: actuator/health, metrics, tracing, logging,
          resilience. -->
@@ -45,14 +38,16 @@
       <groupId>io.micrometer</groupId>
       <artifactId>micrometer-registry-prometheus</artifactId>
     </dependency>
-    <!-- The worker: workflows and activities registered from their @WorkflowImpl /
-         @ActivityImpl annotations, the client and the worker factory as beans.
-         How it reaches the platform's Temporal (TLS, the Keycloak token) is in
-         io.adhar.service.temporal. -->
+    <!-- The worker: Temporal's Spring Boot starter (workflows and activities
+         registered from their @WorkflowImpl / @ActivityImpl annotations, the
+         client and the worker factory as beans), configured by the Adhar Kit for
+         the platform: the DurableWorker's ADHAR_TEMPORAL_* environment, TLS
+         against the platform's CA, the worker's Keycloak token on every call,
+         readiness, graceful shutdown and search attributes. The Temporal SDK
+         version (1.41.1, design 0029 §10.1) comes from the kit's BOM. -->
     <dependency>
-      <groupId>io.temporal</groupId>
-      <artifactId>temporal-spring-boot-starter</artifactId>
-      <version>${temporal.version}</version>
+      <groupId>com.adhar.kit</groupId>
+      <artifactId>adhar-kit-temporal</artifactId>
     </dependency>
     <dependency>
       <groupId>org.springframework.boot</groupId>
@@ -66,12 +61,18 @@
       <scope>test</scope>
     </dependency>
     <!-- TestWorkflowEnvironment: an in-process Temporal with time skipping, so a
-         72-hour approval timeout is a unit test that takes milliseconds; and the
-         WorkflowReplayer behind the replay test. -->
+         72-hour approval timeout is a unit test that takes milliseconds. -->
     <dependency>
       <groupId>io.temporal</groupId>
       <artifactId>temporal-testing</artifactId>
-      <version>${temporal.version}</version>
+      <scope>test</scope>
+    </dependency>
+    <!-- @AdharTemporalTest (the whole worker on the in-process server, the
+         platform's connection switched off) and HistoryReplayer (the replay
+         test). -->
+    <dependency>
+      <groupId>com.adhar.kit</groupId>
+      <artifactId>adhar-kit-test-commons</artifactId>
       <scope>test</scope>
     </dependency>
     <!-- The integration tests run the worker against a REAL Temporal server in a

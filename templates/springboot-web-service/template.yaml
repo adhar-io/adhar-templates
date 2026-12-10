@@ -122,6 +122,33 @@ spec:
             trigger. Switches the PostgreSQL database on. Long, heavy or
             operator-run jobs belong in a batch template (a platform BatchJob)
             instead.
+        # Design 0029 §10.3 (T4-T2): a Temporal CLIENT. The service starts,
+        # signals and queries durable workflows that a worker runs (for example
+        # one scaffolded from springboot-temporal-worker); it runs none itself.
+        withTemporal:
+          title: Start durable workflows (Temporal client)
+          type: boolean
+          default: false
+          description: >-
+            Adhar Kit's Temporal client, connected to the platform's Temporal
+            with this service's own credential: start, signal and query
+            workflows that a worker runs, or request a canvas workflow run as
+            the service. Runs no workflows itself. Needs a Project with Temporal
+            enabled.
+        # Design 0026 §5.3 (W3-T1): an app workflow that ships with the service
+        # in deploy/base/workflows/ and is promoted with it. Opt-in: it needs
+        # the platform's Argo Workflows, which the local profile leaves off, and
+        # a WorkflowTemplate on a cluster without that CRD fails the whole sync.
+        withWorkflows:
+          title: Database check workflow (Argo Workflows)
+          type: boolean
+          default: false
+          description: >-
+            Adds a WorkflowTemplate that checks the service's PostgreSQL from
+            inside each environment — reachable, required tables present, no
+            failed migration — runnable from the console or `adhar workflow
+            submit`. Needs the database and a platform with Argo Workflows
+            enabled.
       dependencies:
         withCache:
           oneOf:
@@ -280,6 +307,8 @@ spec:
           withCache: ${{ parameters.withCache }}
           cacheTtl: ${{ parameters.cacheTtl or '10m' }}
           withKafka: ${{ parameters.withKafka }}
+          withTemporal: ${{ parameters.withTemporal }}
+          withWorkflows: ${{ parameters.withWorkflows }}
           kafkaTopic: ${{ parameters.kafkaTopic or 'events' }}
           kafkaPartitions: ${{ parameters.kafkaPartitions or 3 }}
           port: 8080

@@ -2,6 +2,7 @@ package io.adhar.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.adhar.kit.test.temporal.AdharTemporalTest;
 import io.adhar.service.orders.OrderFulfilmentWorkflow;
 import io.adhar.service.orders.OrderRequest;
 import io.adhar.service.orders.OrderResult;
@@ -23,9 +24,10 @@ import org.springframework.boot.test.context.SpringBootTest;
  * the connection - against the Temporal starter's in-process test server: the
  * worker registers on its task queue from the annotations, runs an order end to
  * end through the real activities, and reports itself ready.
+ * {@code @AdharTemporalTest} switches the platform's connection settings off,
+ * so this passes in a CI pod that carries some of them.
  */
-@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {
-        "spring.temporal.test-server.enabled=true",
+@AdharTemporalTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {
         "management.server.port=0",
         // No collector on the test host: nothing to push to.
         "adhar.tracing.open-telemetry.enabled=false",

@@ -14,6 +14,8 @@ resources:
   - service.yaml
   - resilience.yaml
   - podmonitor.yaml
+  # App workflows (Argo Workflows); see workflows/kustomization.yaml.
+  - workflows
 {%- if values.enablePdb %}
   - pdb.yaml
 {%- endif %}
@@ -22,4 +24,7 @@ resources:
 {%- endif %}
 {%- if values.enableAlerts or values.inServiceBatch %}
   - alerts.yaml
+{%- endif %}
+{%- if values.withTemporal %}
+  - durableworker.yaml
 {%- endif %}

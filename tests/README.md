@@ -92,6 +92,26 @@ deno task test:net    # the editor ids against the VS Code Marketplace, Open VSX
   mid-run; or renders any of it without the option; or when
   `springboot-batch-service`'s docs stop saying when to use the platform path
   and when that option (`in_service_batch_test.ts`).
+- is `springboot-web-service` and its **Start durable workflows (Temporal
+  client)** option (`withTemporal`, design 0029 §10.3) does not bring
+  `adhar-kit-temporal` in client mode with no workers, declare a
+  `DurableWorker` with `mode: client` in the base, let the Rollout `envFrom`
+  the composed `<name>-temporal` ConfigMap and mount the platform's Temporal CA
+  and the `temporal-w-<name>` client secret where that ConfigMap says, or run
+  `ApiIT` against the starter's in-process test server; or renders any of it
+  without the option (`temporal_client_test.ts`).
+- is `springboot-web-service` or `python-web-service` and does not list
+  `deploy/base/workflows` exactly once in `deploy/base`, or its **Database
+  check workflow** option (`withWorkflows`, design 0026 §5.3) renders the
+  `<name>-db-migration-check` WorkflowTemplate without the database, names a
+  ServiceAccount, reads a Secret other than CloudNativePG's `<name>-db-app`,
+  lets the scaffolder consume Argo's `{{inputs.parameters.requiredTables}}`,
+  splices a table name into SQL, or stops failing on a missing table, a failed
+  Flyway migration or an unreachable database — the script runs against a
+  `psql` stand-in (`lib/psql-stub.sh`) (`app_workflows_test.ts`).
+- is a Spring skeleton that ships `micrometer-registry-otlp` without
+  `spring-boot-opentelemetry`: Spring Boot 4 then never wires the OTLP
+  registry and every metric stays in the pod (`otlp_metrics_test.ts`).
 
 It also runs the shared `app-ci.sh` with stand-ins for `gitleaks` and `trivy`
 (`lib/app-ci-gates.sh`) and fails when its scanner gates stop calling them the

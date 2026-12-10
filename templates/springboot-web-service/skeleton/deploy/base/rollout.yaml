@@ -63,6 +63,15 @@ spec:
           ports:
             - containerPort: ${{ values.port }}
               name: http
+{%- if values.withTemporal %}
+          # The Temporal connection the DurableWorker (deploy/base/durableworker.yaml)
+          # composes: ADHAR_TEMPORAL_* (address, namespace, TLS name, token
+          # endpoint, client id). Until it exists the pod waits in
+          # ContainerCreating rather than starting half-configured.
+          envFrom:
+            - configMapRef:
+                name: ${{ values.name }}-temporal
+{%- endif %}
           env:
             - name: PORT
               value: "${{ values.port }}"
@@ -133,6 +142,18 @@ spec:
             - name: SPRING_KAFKA_BOOTSTRAP_SERVERS
               value: "${{ values.name }}-events-kafka-bootstrap:9092"
 {%- endif %}
+{%- if values.withTemporal %}
+          volumeMounts:
+            # The platform's Temporal CA (ADHAR_TEMPORAL_CA_FILE) and this
+            # service's Keycloak client secret (ADHAR_TEMPORAL_OIDC_CLIENT_SECRET_FILE),
+            # re-read on every token refresh so a rotated secret needs no restart.
+            - name: temporal-ca
+              mountPath: /etc/adhar/temporal-ca
+              readOnly: true
+            - name: temporal-client
+              mountPath: /etc/adhar/temporal-client
+              readOnly: true
+{%- endif %}
           # Spring Boot's own probe groups (management.endpoint.health.probes.enabled).
           # Not /healthz: the Dapr SDK that adhar-kit brings in registers its own
           # GET /healthz, and a second handler for it fails startup with
@@ -182,3 +203,15 @@ spec:
               # Paketo sizes the heap from this limit; at 1Gi the calculated
               # -Xmx left the adhar-kit starters out of memory on first load.
               memory: 2Gi
+{%- if values.withTemporal %}
+      volumes:
+        - name: temporal-ca
+          configMap:
+            name: adhar-temporal-ca
+        - name: temporal-client
+          secret:
+            secretName: temporal-w-${{ values.name }}
+            items:
+              - key: clientSecret
+                path: clientSecret
+{%- endif %}

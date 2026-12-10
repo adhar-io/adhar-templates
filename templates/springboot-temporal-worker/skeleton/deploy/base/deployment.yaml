@@ -103,7 +103,7 @@ spec:
             - name: tmp
               mountPath: /tmp
           # Spring Boot's probe groups on the management port. Readiness includes
-          # the Temporal connection (TemporalHealthIndicator); liveness does not,
+          # the Temporal connection (adhar-kit-temporal's `temporal` indicator); liveness does not,
           # so a Temporal outage never restarts the workers. The startup probe
           # gives the JVM time to boot before liveness may restart it.
           startupProbe:

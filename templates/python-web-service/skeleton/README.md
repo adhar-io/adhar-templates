@@ -27,6 +27,33 @@ The contract is `api/openapi.yaml`, registered in the catalog as
 `${{ values.name }}-api` (the Console lists it under Design → API & Spec).
 Change a route and the file together.
 
+## Workflows
+
+`deploy/base/workflows/` holds this service's Argo Workflows definitions
+(WorkflowTemplates, CronWorkflows, WorkflowEventBindings), one file each,
+listed in that directory's `kustomization.yaml`. They deploy with the service
+and are promoted dev → test → prod with the image, so what runs in test and
+production is what was merged: there the platform admits workflow definitions
+only from Argo CD. Write the YAML here, or design one in the console's
+workflow designer and publish it into this directory. Runs use the
+`adhar-workflow` service account the platform provides in each environment;
+leave `serviceAccountName` unset. A definition here needs the platform's Argo
+Workflows (the `argo-workflows` package, off in the local profile): on a
+cluster without it the service's sync fails.
+{%- if values.withWorkflows and values.withDatabase %}
+
+`db-migration-check.yaml` is a working example. It checks the service's
+database from inside the environment: it connects with the credential
+CloudNativePG minted, confirms that the tables you name exist, and reports the
+migration history (Flyway, Liquibase or Alembic), failing on a failed Flyway
+migration. It only reads.
+
+```bash
+adhar workflow submit --from template/${{ values.name }}-db-migration-check \
+  -n <project>-dev -p requiredTables=<table>,<schema>.<table> --watch
+```
+{%- endif %}
+
 ## Layout
 
 ```
@@ -39,8 +66,9 @@ Change a route and the file together.
     ├── service.yaml
     ├── httproute.yaml      # https://${{ values.hostname }}:8443
 {%- if values.withDatabase %}
-    └── database.yaml       # CloudNativePG Postgres + connection secret
+    ├── database.yaml       # CloudNativePG Postgres + connection secret
 {%- endif %}
+    └── workflows/          # Argo Workflows definitions, promoted with the image
 ```
 
 ## Local development
