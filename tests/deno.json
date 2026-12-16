@@ -1,7 +1,8 @@
 {
   "tasks": {
-    "test": "deno test --allow-read=.. --allow-run=git,bash --allow-env=ADHAR_NET_TESTS",
-    "test:net": "ADHAR_NET_TESTS=1 deno test --allow-read=.. --allow-env=ADHAR_NET_TESTS --allow-net=marketplace.visualstudio.com,open-vsx.org,plugins.jetbrains.com editor_ids_test.ts"
+    "test": "deno test --allow-read=.. --allow-run=git,bash --allow-env=ADHAR_NET_TESTS,ADHAR_KIT_BOM",
+    "test:net": "ADHAR_NET_TESTS=1 deno test --allow-read=.. --allow-env=ADHAR_NET_TESTS,ADHAR_KIT_BOM --allow-net=marketplace.visualstudio.com,open-vsx.org,plugins.jetbrains.com,raw.githubusercontent.com editor_ids_test.ts kit_artifacts_test.ts",
+    "test:kit": "deno test --allow-read=../.. --allow-env=ADHAR_NET_TESTS,ADHAR_KIT_BOM kit_artifacts_test.ts"
   },
   "imports": {
     "@std/assert": "jsr:@std/assert@1.0.19",

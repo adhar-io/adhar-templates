@@ -10,7 +10,14 @@ into this repository.
 cd tests
 deno task test        # offline: every template, every check below
 deno task test:net    # the editor ids against the VS Code Marketplace, Open VSX and the JetBrains Marketplace
+                      # + the kit artifacts the POMs leave versionless against adhar-kit's BOM on GitHub main
+ADHAR_KIT_BOM=../../adhar-kit/adhar-kit-bom/pom.xml deno task test:kit   # the same, against a kit checkout
 ```
+
+Release the kit BEFORE pushing a template that needs a new kit module: the
+platform builds `adhar-kit-parent 0.1.0` from adhar-kit's GitHub `main`, so a
+versionless dependency it does not manage fails every scaffolded build at POM
+resolution (`kit_artifacts_test.ts`; this happened with `adhar-kit-temporal`).
 
 `deno task test` fails when a template:
 
