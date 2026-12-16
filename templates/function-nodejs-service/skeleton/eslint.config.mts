@@ -9,8 +9,9 @@ import globals from 'globals';
 import tseslint from 'typescript-eslint';
 
 export default defineConfig([
-  // dist/ is the compiler's output.
-  globalIgnores(['dist/']),
+  // dist/ is the compiler's output; perf/ holds the k6 load test, which runs
+  // in k6, not in Node.js.
+  globalIgnores(['dist/', 'perf/']),
   {
     files: ['**/*.ts', '**/*.mts'],
     extends: [js.configs.recommended, tseslint.configs.recommendedTypeChecked],

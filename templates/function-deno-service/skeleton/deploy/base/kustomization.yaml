@@ -5,6 +5,7 @@ apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 resources:
   - function.yaml
+  - resilience.yaml
 # Without this, an overlay's `images:` entry — the one Kargo edits — would
 # silently leave `:latest` in place: kustomize knows where a Deployment keeps
 # its image, not where a Function does.
