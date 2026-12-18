@@ -1,11 +1,16 @@
 # The service's HTTP interface, published in the catalog as
 # ${{ values.name }}-api (catalog-info.yaml) and listed by the Console under
-# Design → API & Spec. This file is the contract: keep it in step with the
-# inbound adapter, src/main/java/io/adhar/service/adapter/in/web/ — the Karate
-# features in src/test/resources/karate check the running service against
-# these paths. Nothing generates a document at runtime (springdoc is not on
-# the classpath); if it is added, what it serves at /v3/api-docs must agree
-# with this file.
+# Design → API & Spec. This file is the contract, and the code follows it:
+#   - `mvn compile` generates a Java interface per tag from it, part of the
+#     inbound web adapter (io.adhar.service.adapter.in.web.api, openapi-generator;
+#     the actuator tag is left out, Spring Boot serves those), and
+#     GreetingController implements them, so a path, parameter or schema that
+#     no longer matches fails the build rather than a client;
+#   - the service serves this very file at /openapi.yaml, and Swagger UI at
+#     /swagger-ui.html shows it (not a document derived from the code);
+#   - the Karate features in src/test/resources/karate check the running
+#     service against it.
+# Change an operation here first, then implement it.
 openapi: 3.1.0
 info:
   title: ${{ values.name }}
@@ -14,6 +19,10 @@ info:
 servers:
   # dev. Each environment serves its own host: <name>.<environment>.<platform domain>.
   - url: https://${{ values.hostname }}
+  # The instance serving this document: what Swagger UI's "Try it out" calls
+  # from /swagger-ui.html in any environment, or on localhost.
+  - url: /
+    description: This instance
 {%- if values.withAuth %}
 # Every operation needs a bearer JWT from the platform's Keycloak realm `adhar`
 # (adhar.security.* in application.properties), except the landing page and
@@ -25,6 +34,7 @@ paths:
   /:
     get:
       operationId: index
+      tags: [service]
       summary: What this service is.
 {%- if values.withAuth %}
       security: []
@@ -45,6 +55,7 @@ paths:
   /greet:
     post:
       operationId: greet
+      tags: [greetings]
       summary: Creates a greeting through the GreetingUseCase port and stores it through the persistence port{% if values.withDatabase %} (the JDBC adapter, PostgreSQL){% else %} (in memory, until a database adapter is added){% endif %}.
       parameters:
         - name: name
@@ -73,6 +84,7 @@ paths:
   /greetings:
     get:
       operationId: greetings
+      tags: [greetings]
       summary: Every greeting stored so far, in the order they were created.
       responses:
         "200":

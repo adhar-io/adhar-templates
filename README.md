@@ -70,7 +70,7 @@ tree with `dev`, `test` and `prod` overlays) and an Argo CD Application.
 | [`springboot-temporal-worker`](templates/springboot-temporal-worker) | Java 25 · Spring Boot 4 · Temporal Java SDK 1.41 · Adhar Kit · `DurableWorker` (`platform.adhar.io/v1alpha1`) | The platform's Temporal (its own namespace per environment) | ⭐ Durable workflow golden path: an order saga with retries, an approval Update, a cancel signal, durable timers and compensation; TLS and a per-worker Keycloak token; replay-tested; optional no-code canvas workflow |
 | [`springboot-hexagon-service`](templates/springboot-hexagon-service) | Java 25 · Spring Boot 4 · Adhar Kit | Postgres (optional) | Ports and adapters layout, Keycloak JWT auth |
 | [`springboot-gateway-service`](templates/springboot-gateway-service) | Java 25 · Spring Cloud Gateway (WebFlux) · Adhar Kit | Valkey for rate limiting (optional) | API gateway: JWT auth, rate limits, circuit breakers, load shedding |
-| [`quarkus-web-service`](templates/quarkus-web-service) | Java 21 · Quarkus 3 | Postgres (optional) | Fast startup, low memory |
+| [`quarkus-web-service`](templates/quarkus-web-service) | Java 21 · Quarkus 3.33 LTS | Postgres · Valkey · Kafka · Temporal client (each optional) | The Quarkus counterpart of `springboot-web-service`: Keycloak JWT auth (`quarkus-oidc`), clustered Quartz jobs, app workflows (`withWorkflows`), API first from `api/openapi.yaml`, Dev Services and the Quarkus Dev UI (`/q/dev-ui`) for local development |
 | [`nodejs-web-service`](templates/nodejs-web-service) | Node.js 24 · TypeScript · Express | Postgres (optional) | |
 | [`go-web-service`](templates/go-web-service) | Go 1.25 · net/http | Postgres (optional) | Minimal image, OTel built in |
 | [`python-web-service`](templates/python-web-service) | Python · Flask · gunicorn | Postgres (optional) | App workflows in `deploy/base/workflows/` with an optional database-check example (`withWorkflows`) |
@@ -157,6 +157,26 @@ When it is unticked, the service is public. Health probes are open either way.
 Credentials stay in Secrets that the platform generates. The generated code
 contains no hostnames and no passwords, and every setting falls back to the
 `localhost` ports in `compose.yaml` for local development.
+
+## API first, Swagger UI and the Dev UI
+
+The HTTP templates are API first: `api/openapi.yaml` is the contract, and the
+code follows it rather than the other way round.
+
+| | Spring Boot (web, hexagon) | Quarkus | Spring Cloud Gateway |
+|---|---|---|---|
+| Code from the contract | `openapi-generator` writes one interface per tag (`io.adhar.service.api`; hexagon: `adapter.in.web.api`) at `mvn compile`; the controllers implement them | the same, as JAX-RS interfaces | none: the operations are routes, not controllers |
+| The contract, served | `/openapi.yaml`, copied from `api/openapi.yaml` at build | `/q/openapi`, from `META-INF/openapi.yaml`, nothing scanned | `/openapi.yaml` |
+| Swagger UI | `/swagger-ui.html` (springdoc, pointed at the file) | `/q/swagger-ui` | `/swagger-ui.html` |
+| Development console | [Arconia Dev UI](https://docs.arconia.io/arconia/latest/dev-ui/) at `/a/dev` under `mvn spring-boot:run` | Quarkus Dev UI at `/q/dev-ui` under `mvn quarkus:dev` | none (WebFlux; the Arconia Dev UI is a Servlet) |
+
+A controller that no longer matches the contract fails the build, and what
+Swagger UI shows is what the catalog publishes. The Arconia Dev UI is also in
+`springboot-temporal-worker`. It is an optional dependency, so the packaged jar
+and the image never carry it, and it answers only requests to localhost. The
+batch templates have no web server and so no Dev UI.
+[`tests/dev_experience_test.ts`](tests/dev_experience_test.ts) holds every
+template to this.
 
 ## Spring Cloud Gateway: one front door
 

@@ -1,15 +1,21 @@
 {%- if values.withCache %}
 package io.adhar.service.cache;
 
-import org.springframework.web.bind.annotation.DeleteMapping;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PathVariable;
-import org.springframework.web.bind.annotation.RequestMapping;
+import java.time.ZoneOffset;
+
 import org.springframework.web.bind.annotation.RestController;
 
+import io.adhar.service.api.CacheApi;
+import io.adhar.service.api.model.Lookup;
+
+/**
+ * Implements the {@code cache} operations of api/openapi.yaml (the generated
+ * {@link CacheApi}). What is cached is the service's own {@link LookupService.Lookup};
+ * the contract's {@link Lookup} is made from it at the edge, so the API model can
+ * change without invalidating what Valkey already holds.
+ */
 @RestController
-@RequestMapping("/cache")
-public class CacheController {
+public class CacheController implements CacheApi {
 
     private final LookupService lookups;
 
@@ -17,13 +23,14 @@ public class CacheController {
         this.lookups = lookups;
     }
 
-    @GetMapping("/{key}")
-    public LookupService.Lookup get(@PathVariable String key) {
-        return lookups.find(key);
+    @Override
+    public Lookup lookup(String key) {
+        LookupService.Lookup found = lookups.find(key);
+        return new Lookup(found.key(), found.value(), found.computedAt().atOffset(ZoneOffset.UTC));
     }
 
-    @DeleteMapping("/{key}")
-    public void evict(@PathVariable String key) {
+    @Override
+    public void evict(String key) {
         lookups.evict(key);
     }
 }

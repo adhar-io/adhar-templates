@@ -14,6 +14,21 @@ Feature: Gateway landing page and errors
     And match response == { service: '${{ values.name }}', status: 'ok' }
     And match karate.response.header('X-Content-Type-Options') == 'nosniff'
 
+  Scenario: the gateway serves its contract, api/openapi.yaml, without a token
+    * configure headers = null
+    Given path 'openapi.yaml'
+    When method get
+    Then status 200
+    * yaml spec = response
+    And match spec.info.title == '${{ values.name }}'
+
+  Scenario: Swagger UI shows the committed contract, without a token
+    * configure headers = null
+    Given path 'v3/api-docs/swagger-config'
+    When method get
+    Then status 200
+    And match response.url == '/openapi.yaml'
+
   Scenario: a path no route matches is a 404 problem with the request's ID
     Given path 'no-such-endpoint'
     When method get

@@ -9,16 +9,24 @@ metadata:
     adhar.io/dashboard-type: backend-jvm
   title: Quarkus Web Service
   description: >-
-    A Quarkus (supersonic, subatomic Java) REST service with the OpenTelemetry
-    extension, built with buildpacks and shipped through Adhar's secure supply
-    chain — trivy scan + cosign sign, kyverno verification, GitOps deploy with
-    Argo Rollouts, and an optional CloudNativePG database.
+    A Quarkus (supersonic, subatomic Java) REST service, contract-first from
+    api/openapi.yaml (generated JAX-RS interfaces, the committed spec served at
+    /q/openapi with Swagger UI), Quarkus Dev Services and Dev UI for local
+    development, OpenTelemetry and Prometheus metrics, built with buildpacks and
+    shipped through Adhar's secure supply chain — trivy scan + cosign sign,
+    kyverno verification, GitOps deploy with Argo Rollouts. Optional, wired in
+    at creation: Keycloak JWT authentication, a CloudNativePG database, a Valkey
+    cache, a Kafka event stream, clustered Quartz jobs, a Temporal client and an
+    Argo Workflows database check.
   tags:
     - recommended
     - java
     - quarkus
     - supply-chain
     - observability
+    - postgres
+    - valkey
+    - kafka
 spec:
   owner: group:platform-engineers
   type: service
@@ -61,10 +69,122 @@ spec:
           default: 1
           minimum: 1
           maximum: 5
+        withAuth:
+          title: Require authentication (Keycloak JWT)
+          type: boolean
+          default: true
+          description: >-
+            Endpoints require a bearer token from the platform's Keycloak realm
+            `adhar` (quarkus-oidc, validated against the realm's signing keys).
+            Untick for a public service. The landing page, health, metrics and
+            the API document stay open either way.
+
+    # Each backing service is provisioned beside the app in its deploy/ tree and
+    # its connection is injected into the Rollout as Quarkus's own environment
+    # variables (QUARKUS_*, KAFKA_*) — the generated code holds no hostnames and
+    # no credentials. Locally, Quarkus Dev Services start each one in a container.
+    - title: Backing services
+      description: >-
+        Provisioned with the service and wired into Quarkus automatically; Dev
+        Services start them locally. Each one is optional — tick only what the
+        service needs.
+      properties:
         withDatabase:
-          title: Provision a PostgreSQL database
+          title: PostgreSQL database
           type: boolean
           default: false
+          description: >-
+            A managed CloudNativePG cluster with daily backups, wired in via
+            QUARKUS_DATASOURCE_* (Agroal + a /db endpoint and readiness check).
+        withCache:
+          title: Valkey cache
+          type: boolean
+          default: false
+          description: >-
+            A Redis-compatible Valkey cache from the Adhar control plane, wired
+            in via QUARKUS_REDIS_HOSTS as the store behind Quarkus's @CacheResult.
+        withKafka:
+          title: Kafka event stream
+          type: boolean
+          default: false
+          description: >-
+            A Strimzi Kafka (KRaft) cluster from the Adhar control plane with an
+            initial topic, plus a sample SmallRye Reactive Messaging producer and
+            consumer.
+        # As in springboot-web-service (design 0025 §5.20.9): the values map
+        # below turns the database on with it, because the clustered Quartz job
+        # store lives in the service's own PostgreSQL.
+        inServiceBatch:
+          title: In-service batch jobs (Quartz)
+          type: boolean
+          default: false
+          description: >-
+            Small, frequent or business-hours jobs run inside this service on
+            Quarkus's clustered Quartz scheduler: once per slot across the
+            replicas, recovered on another replica when one dies, skipping
+            weekends and holidays. Includes a sample settlement job with a
+            close-of-day and an intraday trigger. Switches the PostgreSQL
+            database on. Long, heavy or operator-run jobs belong in a batch
+            template (a platform BatchJob) instead.
+        # Design 0029 §10.3: a Temporal CLIENT, declared to the platform with the
+        # same DurableWorker (mode: client) springboot-web-service uses.
+        withTemporal:
+          title: Start durable workflows (Temporal client)
+          type: boolean
+          default: false
+          description: >-
+            A Temporal WorkflowClient connected to the platform's Temporal with
+            this service's own credential: start, signal and query workflows
+            that a worker runs. Runs no workflows itself. Needs a Project with
+            Temporal enabled.
+        # Design 0026 §5.3: an app workflow in deploy/base/workflows/, promoted
+        # with the service. Opt-in: a WorkflowTemplate on a cluster without
+        # Argo Workflows' CRD fails the whole sync.
+        withWorkflows:
+          title: Database check workflow (Argo Workflows)
+          type: boolean
+          default: false
+          description: >-
+            Adds a WorkflowTemplate that checks the service's PostgreSQL from
+            inside each environment — reachable, required tables present, no
+            failed migration — runnable from the console or `adhar workflow
+            submit`. Needs the database and a platform with Argo Workflows
+            enabled.
+      dependencies:
+        withCache:
+          oneOf:
+            - properties:
+                withCache:
+                  const: false
+            - properties:
+                withCache:
+                  const: true
+                cacheTtl:
+                  title: Default cache TTL
+                  type: string
+                  default: 10m
+                  description: A duration, e.g. 30s, 10m, 1h.
+                  pattern: '^[0-9]+(ms|s|m|h|d)$'
+        withKafka:
+          oneOf:
+            - properties:
+                withKafka:
+                  const: false
+            - properties:
+                withKafka:
+                  const: true
+                kafkaTopic:
+                  title: Initial topic
+                  type: string
+                  default: events
+                  pattern: '^[a-z0-9]([-.a-z0-9]*[a-z0-9])?$'
+                  maxLength: 60
+                kafkaPartitions:
+                  title: Partitions
+                  type: integer
+                  default: 3
+                  minimum: 1
+                  maximum: 12
 
     - title: Repository
       required: [repoUrl]
@@ -178,7 +298,20 @@ spec:
           perfPath: ${{ parameters.perfPath }}
           chaosTesting: ${{ parameters.chaosTesting }}
           chaosExperiments: ${{ parameters.chaosExperiments }}
-          withDatabase: ${{ parameters.withDatabase }}
+          withAuth: ${{ parameters.withAuth }}
+          # In-service batch jobs need the database (the clustered Quartz job
+          # store), so asking for them asks for it: `or` takes the right-hand
+          # side when the box is unticked, in Backstage and in both of the
+          # platform's scaffolders.
+          withDatabase: ${{ parameters.withDatabase or parameters.inServiceBatch }}
+          inServiceBatch: ${{ parameters.inServiceBatch }}
+          withCache: ${{ parameters.withCache }}
+          cacheTtl: ${{ parameters.cacheTtl or '10m' }}
+          withKafka: ${{ parameters.withKafka }}
+          kafkaTopic: ${{ parameters.kafkaTopic or 'events' }}
+          kafkaPartitions: ${{ parameters.kafkaPartitions or 3 }}
+          withTemporal: ${{ parameters.withTemporal }}
+          withWorkflows: ${{ parameters.withWorkflows }}
           port: 8080
           # LOCAL-DEVELOPMENT FALLBACK ONLY. The scaffolder overrides this with
           # the platform's real base domain before rendering (the Console in

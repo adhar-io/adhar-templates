@@ -52,19 +52,40 @@ metadata:
   tags:
     - java
     - quarkus
+{%- if values.withDatabase %}
+    - postgres
+{%- endif %}
+{%- if values.withCache %}
+    - valkey
+{%- endif %}
+{%- if values.withKafka %}
+    - kafka
+{%- endif %}
+{%- if values.withTemporal %}
+    - temporal
+{%- endif %}
 spec:
   type: service
   lifecycle: ${{ values.lifecycle or 'experimental' }}
   owner: ${{ values.owner }}
   providesApis:
     - ${{ values.name }}-api
-{%- if values.withDatabase %}
+{%- if values.withDatabase or values.withCache or values.withKafka %}
   dependsOn:
+{%- if values.withDatabase %}
     - resource:default/${{ values.name }}-db
+{%- endif %}
+{%- if values.withCache %}
+    - resource:default/${{ values.name }}-cache
+{%- endif %}
+{%- if values.withKafka %}
+    - resource:default/${{ values.name }}-events
+{%- endif %}
 {%- endif %}
 ---
 # The service's HTTP interface, for the catalog's APIs. api/openapi.yaml is
-# the contract: keep it in step with the resource class.
+# the contract: the build generates the resources' JAX-RS interfaces from it,
+# and the service serves it at /q/openapi.
 apiVersion: backstage.io/v1alpha1
 kind: API
 metadata:

@@ -60,6 +60,15 @@ class SecurityConfig {
         "/actuator/health", "/actuator/health/**", "/actuator/info", "/actuator/prometheus"
     };
 
+    /**
+     * The gateway's contract (api/openapi.yaml, served at /openapi.yaml) and Swagger UI
+     * showing it. Public like the contract in the catalog; Swagger UI's Authorize button
+     * takes a token for the routes it calls.
+     */
+    private static final String[] API_DOCUMENTATION = {
+        "/openapi.yaml", "/swagger-ui.html", "/swagger-ui/**", "/webjars/swagger-ui/**", "/v3/api-docs/swagger-config"
+    };
+
     /** Role that may read the gateway's own actuator endpoints (routes, breakers). */
     static final String ADMIN_ROLE = "gateway-admin";
 
@@ -77,6 +86,7 @@ class SecurityConfig {
                 .authorizeExchange(exchanges -> {
                     exchanges.pathMatchers(HttpMethod.OPTIONS).permitAll();
                     exchanges.pathMatchers(PLATFORM_ENDPOINTS).permitAll();
+                    exchanges.pathMatchers(API_DOCUMENTATION).permitAll();
                     // The gateway's own actuator (routes, circuit breakers) BEFORE
                     // any configured rule, so a broad permit-all pattern can never
                     // open it. Rules match in order; the first match decides.

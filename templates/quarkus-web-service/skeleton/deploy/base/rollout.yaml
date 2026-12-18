@@ -39,6 +39,8 @@ spec:
       terminationGracePeriodSeconds: 30
       imagePullSecrets:
         - name: harbor-dockercfg
+      # deploy/base/rbac.yaml: the service's own identity, with no API token.
+      serviceAccountName: ${{ values.name }}
       containers:
         - name: app
           image: harbor-core.adhar-system.svc.cluster.local/library/${{ values.name }}:latest
@@ -51,7 +53,19 @@ spec:
               sleep:
                 seconds: 5
           ports:
+            # Named: the PodMonitor (deploy/base/podmonitor.yaml) scrapes `http`.
             - containerPort: ${{ values.port }}
+              name: http
+{%- if values.withTemporal %}
+          # The Temporal connection the DurableWorker (deploy/base/durableworker.yaml)
+          # composes: ADHAR_TEMPORAL_* (address, namespace, TLS name, CA file, token
+          # endpoint, client id, client secret file), read by
+          # temporal/TemporalClientProducer. Until it exists the pod waits in
+          # ContainerCreating rather than starting half-configured.
+          envFrom:
+            - configMapRef:
+                name: ${{ values.name }}-temporal
+{%- endif %}
           env:
             - name: PORT
               value: "${{ values.port }}"
@@ -91,6 +105,13 @@ spec:
             # quarkus.otel.* setting in application.properties can override them.
             # RolloutEnvIT (src/test/java) starts the packaged application with
             # exactly this environment, so the build fails before a pod would.
+{%- if values.withAuth %}
+            # The Keycloak realm whose tokens the service accepts (quarkus-oidc). Set
+            # here, not in application.properties, so Dev Services still start a
+            # Keycloak in `quarkus dev` and the tests.
+            - name: QUARKUS_OIDC_AUTH_SERVER_URL
+              value: "http://keycloak.adhar-system.svc.cluster.local:8080/realms/adhar"
+{%- endif %}
 {%- if values.withDatabase %}
             - name: QUARKUS_DATASOURCE_JDBC_URL
               valueFrom:
@@ -108,16 +129,50 @@ spec:
                   name: ${{ values.name }}-db-app
                   key: password
 {%- endif %}
+{%- if values.withCache %}
+            # Valkey — the Redis client reads the full redis:// URI from this variable.
+            - name: QUARKUS_REDIS_HOSTS
+              valueFrom:
+                secretKeyRef:
+                  name: ${{ values.name }}-cache-app
+                  key: uri
+{%- endif %}
+{%- if values.withKafka %}
+            # Kafka — in-cluster plaintext listener of the Strimzi bootstrap Service
+            # (kafka.bootstrap.servers).
+            - name: KAFKA_BOOTSTRAP_SERVERS
+              value: "${{ values.name }}-events-kafka-bootstrap:9092"
+{%- endif %}
+{%- if values.withTemporal %}
+          volumeMounts:
+            # The platform's Temporal CA (ADHAR_TEMPORAL_CA_FILE) and this
+            # service's Keycloak client secret (ADHAR_TEMPORAL_OIDC_CLIENT_SECRET_FILE),
+            # re-read on every token refresh so a rotated secret needs no restart.
+            - name: temporal-ca
+              mountPath: /etc/adhar/temporal-ca
+              readOnly: true
+            - name: temporal-client
+              mountPath: /etc/adhar/temporal-client
+              readOnly: true
+{%- endif %}
+          # /healthz answers while the process serves HTTP and checks nothing else:
+          # an outage of a backing service shows on /q/health/ready (and the
+          # alerts), not as every replica leaving the Service at once. Timeouts
+          # stay above one second.
           readinessProbe:
             httpGet:
               path: /healthz
               port: ${{ values.port }}
             initialDelaySeconds: 5
+            periodSeconds: 10
+            timeoutSeconds: 3
           livenessProbe:
             httpGet:
               path: /healthz
               port: ${{ values.port }}
             initialDelaySeconds: 10
+            periodSeconds: 10
+            timeoutSeconds: 3
           # A JVM cannot start in 128Mi.
           #
           # The Paketo memory calculator sizes fixed regions from the container
@@ -134,4 +189,22 @@ spec:
               cpu: 100m
               memory: 256Mi
             limits:
+{%- if values.withKafka or values.withTemporal or values.inServiceBatch %}
+              # The Kafka, Temporal (gRPC) and Quartz clients add classes and
+              # threads the calculator sizes metaspace and stacks for.
+              memory: 1Gi
+{%- else %}
               memory: 768Mi
+{%- endif %}
+{%- if values.withTemporal %}
+      volumes:
+        - name: temporal-ca
+          configMap:
+            name: adhar-temporal-ca
+        - name: temporal-client
+          secret:
+            secretName: temporal-w-${{ values.name }}
+            items:
+              - key: clientSecret
+                path: clientSecret
+{%- endif %}

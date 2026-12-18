@@ -35,6 +35,10 @@ import org.junit.jupiter.api.Test;
 
 import com.intuit.karate.JsonUtils;
 import com.sun.net.httpserver.HttpServer;
+{%- if values.inServiceBatch %}
+
+import org.testcontainers.postgresql.PostgreSQLContainer;
+{%- endif %}
 
 /**
  * Starts the PACKAGED application the way its pod starts it: with the environment
@@ -53,9 +57,16 @@ import com.sun.net.httpserver.HttpServer;
  * local port; {@code OTEL_EXPORTER_OTLP_ENDPOINT} is a collector inside this test that
  * records what arrives (protocol, exporters and resource attributes stay the
  * Rollout's); fields a pod reads from its own metadata, and values it reads from a
- * Secret, are stand-ins. A stand-in database URL names a local port nothing listens
+ * Secret, are stand-ins.
+{%- if values.inServiceBatch %} The database is a real PostgreSQL (Testcontainers): the
+ * application migrates it with Flyway and starts its clustered Quartz scheduler on it
+ * at startup, so it cannot start without one.
+{%- else %} A stand-in database URL names a local port nothing listens
  * on: the application does not connect at startup, and the database itself is
- * {@link ApiIT}'s to test. Run by {@code mvn verify}, after the jar is packaged.
+ * {@link ApiIT}'s to test.
+{%- endif %} Other backing services (the Keycloak realm, Valkey, Kafka) are
+ * stand-ins too: the application connects to them lazily. Run by {@code mvn verify},
+ * after the jar is packaged.
  */
 class RolloutEnvIT {
 
@@ -70,6 +81,18 @@ class RolloutEnvIT {
 
     @Test
     void thePackagedAppStartsAndExportsWithTheRolloutsEnvironment() throws Exception {
+{%- if values.inServiceBatch %}
+        try (PostgreSQLContainer postgres = new PostgreSQLContainer("postgres:17-alpine")) {
+            postgres.start();
+            DATABASE.put("jdbc-uri", postgres.getJdbcUrl());
+            DATABASE.put("username", postgres.getUsername());
+            DATABASE.put("password", postgres.getPassword());
+            startsAndExports();
+        }
+    }
+
+    void startsAndExports() throws Exception {
+{%- endif %}
         Map<String, Object> container = appContainer();
         Map<String, String> env = environmentOf(container);
         String service = env.getOrDefault("OTEL_SERVICE_NAME", "");
@@ -79,6 +102,9 @@ class RolloutEnvIT {
         int port = freePort();
         env.put("PORT", String.valueOf(port));
         env.put("OTEL_EXPORTER_OTLP_ENDPOINT", "http://127.0.0.1:" + collector.getAddress().getPort());
+        // A cluster-internal Service name resolves only in the cluster, and the Kafka
+        // client refuses to start on a bootstrap address that does not resolve at all.
+        env.computeIfPresent("KAFKA_BOOTSTRAP_SERVERS", (k, v) -> "127.0.0.1:1");
 
         Path log = TARGET.resolve("rollout-env-it.log");
         ProcessBuilder launch = new ProcessBuilder(launchCommand())
@@ -155,6 +181,9 @@ class RolloutEnvIT {
         return env;
     }
 
+    /** Values of the database Secret that override its stand-ins (a real database, when one is started). */
+    static final Map<String, String> DATABASE = new ConcurrentHashMap<>();
+
     @SuppressWarnings("unchecked")
     static String standIn(Map<String, Object> from) {
         if (from.get("fieldRef") instanceof Map<?, ?> field) {
@@ -166,8 +195,16 @@ class RolloutEnvIT {
             };
         }
         if (from.get("secretKeyRef") instanceof Map<?, ?> secret) {
+            String key = String.valueOf(secret.get("key"));
+            // The control plane's cache Secret (<name>-cache-app): a redis:// URI.
+            if (String.valueOf(secret.get("name")).endsWith("-cache-app")) {
+                return "uri".equals(key) ? "redis://127.0.0.1:1" : "stand-in";
+            }
+            if (String.valueOf(secret.get("name")).endsWith("-db-app") && DATABASE.containsKey(key)) {
+                return DATABASE.get(key);
+            }
             // The keys of a CloudNativePG application Secret (<name>-db-app).
-            return switch (String.valueOf(secret.get("key"))) {
+            return switch (key) {
                 case "jdbc-uri" -> "jdbc:postgresql://127.0.0.1:1/app";
                 case "uri" -> "postgresql://app:stand-in@127.0.0.1:1/app";
                 case "host" -> "127.0.0.1";

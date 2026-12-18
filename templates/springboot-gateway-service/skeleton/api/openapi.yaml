@@ -8,8 +8,8 @@
 # What the upstream answers under ${{ values.routePath }} is the UPSTREAM's
 # contract; only the gateway's own answers — the landing page, the actuator,
 # the limits and fallbacks it adds in front of every route — are described
-# here. Nothing generates a document at runtime (springdoc is not on the
-# classpath); if it is added, what it serves must agree with this file.
+# here. The gateway serves this very file at /openapi.yaml, and Swagger UI at
+# /swagger-ui.html shows it, not a document derived from the code.
 openapi: 3.1.0
 info:
   title: ${{ values.name }}
@@ -18,6 +18,10 @@ info:
 servers:
   # dev. Each environment serves its own host: <name>.<environment>.<platform domain>.
   - url: https://${{ values.hostname }}
+  # The instance serving this document: what Swagger UI's "Try it out" calls
+  # from /swagger-ui.html in any environment, or on localhost.
+  - url: /
+    description: This instance
 {%- if values.withAuth %}
 # Every request needs a bearer JWT from the platform's Keycloak realm `adhar`
 # (adhar.security.* in application.yaml), except the landing page and the

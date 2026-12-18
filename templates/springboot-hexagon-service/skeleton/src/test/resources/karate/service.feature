@@ -21,6 +21,23 @@ Feature: Service landing page
     When method post
     Then status 405
     And match response contains { status: 405, title: 'Method Not Allowed' }
+
+  Scenario: the service serves its contract, api/openapi.yaml, as it was committed
+    * configure headers = null
+    Given path 'openapi.yaml'
+    When method get
+    Then status 200
+    And match responseHeaders['Content-Type'][0] contains 'application/yaml'
+    * yaml spec = response
+    And match spec.info.title == '${{ values.name }}'
+    And match spec.paths contains { '/': '#object' }
+
+  Scenario: Swagger UI shows the committed contract, not one derived from the code
+    * configure headers = null
+    Given path 'v3/api-docs/swagger-config'
+    When method get
+    Then status 200
+    And match response.url == '/openapi.yaml'
 {%- if values.withAuth %}
 
   Scenario: the landing page stays open without a token

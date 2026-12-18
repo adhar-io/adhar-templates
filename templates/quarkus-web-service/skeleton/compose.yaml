@@ -1,0 +1,21 @@
+# Local services that Quarkus Dev Services do not start. `quarkus dev` and the
+# tests start PostgreSQL, Valkey, Kafka and Keycloak by themselves (Dev Services,
+# in containers on the local Docker engine), so they are not here.
+#
+#   docker compose up -d
+{%- if not values.withTemporal %}
+#
+# This service needs nothing else, so there is nothing to start yet.
+services: {}
+{%- else %}
+services:
+  # Temporal's development server (the CLI embeds the server version the
+  # platform runs) for the durable workflows this service starts; its UI is on
+  # http://localhost:8233. Run the worker those workflows belong to beside it.
+  temporal:
+    image: temporalio/temporal:1.10.1
+    command: [server, start-dev, --ip, 0.0.0.0]
+    ports:
+      - "7233:7233"
+      - "8233:8233"
+{%- endif %}

@@ -1,51 +1,23 @@
 package io.adhar.service;
 
-import java.util.Map;
+import io.adhar.service.api.ServiceApi;
+import io.adhar.service.api.model.ServiceInfo;
 
-import jakarta.ws.rs.GET;
-import jakarta.ws.rs.Path;
-import jakarta.ws.rs.Produces;
-import jakarta.ws.rs.core.MediaType;
-{%- if values.withDatabase %}
-import javax.sql.DataSource;
+/**
+ * The landing page and the probe the Rollout calls. Paths, methods and media
+ * types come from {@link ServiceApi}, which the build generates from
+ * {@code api/openapi.yaml}: change the contract there, and this class stops
+ * compiling until it matches.
+ */
+public class GreetingResource implements ServiceApi {
 
-import jakarta.inject.Inject;
-{%- endif %}
-
-@Path("/")
-public class GreetingResource {
-
-{%- if values.withDatabase %}
-    @Inject
-    DataSource dataSource;
-{%- endif %}
-
-    @GET
-    @Produces(MediaType.APPLICATION_JSON)
-    public Map<String, String> index() {
-        return Map.of("service", "${{ values.name }}", "status", "ok");
+    @Override
+    public ServiceInfo index() {
+        return new ServiceInfo().service("${{ values.name }}").status(ServiceInfo.StatusEnum.OK);
     }
 
-    @GET
-    @Path("/healthz")
-    @Produces(MediaType.TEXT_PLAIN)
+    @Override
     public String healthz() {
         return "ok";
     }
-
-{%- if values.withDatabase %}
-    @GET
-    @Path("/db")
-    @Produces(MediaType.APPLICATION_JSON)
-    public Map<String, String> db() {
-        try (var conn = dataSource.getConnection();
-             var st = conn.createStatement();
-             var rs = st.executeQuery("SELECT now()")) {
-            rs.next();
-            return Map.of("db", "ok", "now", rs.getString(1));
-        } catch (Exception e) {
-            return Map.of("db", "error", "error", e.getMessage());
-        }
-    }
-{%- endif %}
 }

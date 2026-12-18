@@ -10,6 +10,8 @@ otherwise.
 | Is it serving? | https://${{ values.hostname }} |
 | Is the rollout healthy? | Service Catalog → `${{ values.name }}` → **Deployment** |
 | What is it doing? | Service Catalog → `${{ values.name }}` → **Metrics** |
+| Are its backing services up? | `/q/health/ready` — one check per backing service |
+| What does its API look like? | `/q/swagger-ui` (the contract, `api/openapi.yaml`) |
 | Why did it change? | The repo's commit history — every deploy is a commit |
 
 ## A rollout is stuck
@@ -37,11 +39,11 @@ responses:
 | `ImagePullBackOff` | the image is not signed, or the node cannot reach the registry | check the build succeeded and the signature verified |
 | `CrashLoopBackOff` | the process exits on start | read the logs; this is almost always configuration, not the platform |
 | `Running` but not `Ready` | readiness probe failing | the pod is getting no traffic; check the probe path and timeout |
-| `OOMKilled` | memory limit below actual need | raise the limit in `deploy/rollout.yaml`; do not lower the request to compensate |
+| `OOMKilled` | memory limit below actual need | raise the limit in `deploy/base/rollout.yaml`; do not lower the request to compensate |
 
 ## Changing configuration
 
-Configuration lives in `deploy/rollout.yaml` as environment variables, and
+Configuration lives in `deploy/base/rollout.yaml` as environment variables, and
 changing it is a commit like any other. Two rules:
 
 - **No secrets in git.** A credential belongs in a Secret referenced by name.
@@ -53,7 +55,7 @@ changing it is a commit like any other. Two rules:
 
 ## Scaling
 
-Replica count is `${{ values.replicas }}` in `deploy/rollout.yaml`. Raise it
+Replica count is `${{ values.replicas }}` in `deploy/base/rollout.yaml`. Raise it
 there. If the pods then sit `Pending`, the cluster is out of capacity rather than
 the manifest being wrong, and the platform's node autoscaler will add a node —
 watch the **Deployment** tab rather than re-applying.

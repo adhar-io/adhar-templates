@@ -1,0 +1,18 @@
+# App workflows (design 0026 §5.3): every WorkflowTemplate, CronWorkflow and
+# WorkflowEventBinding of this service, one file each in this directory and
+# listed here. deploy/base/kustomization.yaml includes this directory once, so
+# each environment receives these definitions when Kargo promotes the freight
+# that carries them. The console's workflow designer publishes into this
+# directory and adds its files to the list below.
+#
+# They need the platform's Argo Workflows (the `argo-workflows` package): a
+# WorkflowTemplate on a cluster without that CRD fails this application's
+# whole sync, which is why the example below is opt-in.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+{%- if values.withWorkflows and values.withDatabase %}
+resources:
+  - db-migration-check.yaml
+{%- else %}
+resources: []
+{%- endif %}

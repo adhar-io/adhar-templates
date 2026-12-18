@@ -1,10 +1,15 @@
 # The service's HTTP interface, published in the catalog as
 # ${{ values.name }}-api (catalog-info.yaml) and listed by the Console under
-# Design → API & Spec. This file is the contract: keep it in step with the
-# controllers in src/main/java/io/adhar/service/ — the Karate features in
-# src/test/resources/karate check the running service against these paths.
-# Nothing generates a document at runtime (springdoc is not on the classpath);
-# if it is added, what it serves at /v3/api-docs must agree with this file.
+# Design → API & Spec. This file is the contract, and the code follows it:
+#   - `mvn compile` generates a Java interface per tag from it (io.adhar.service.api,
+#     openapi-generator; the actuator tag is left out, Spring Boot serves those)
+#     and the controllers implement them, so a path, parameter or schema that
+#     no longer matches fails the build rather than a client;
+#   - the service serves this very file at /openapi.yaml, and Swagger UI at
+#     /swagger-ui.html shows it (not a document derived from the code);
+#   - the Karate features in src/test/resources/karate check the running
+#     service against it.
+# Change an operation here first, then implement it.
 openapi: 3.1.0
 info:
   title: ${{ values.name }}
@@ -13,6 +18,10 @@ info:
 servers:
   # dev. Each environment serves its own host: <name>.<environment>.<platform domain>.
   - url: https://${{ values.hostname }}
+  # The instance serving this document: what Swagger UI's "Try it out" calls
+  # from /swagger-ui.html in any environment, or on localhost.
+  - url: /
+    description: This instance
 {%- if values.withAuth %}
 # Every operation needs a bearer JWT from the platform's Keycloak realm `adhar`
 # (adhar.security.* in application.properties), except the landing page and
@@ -24,6 +33,7 @@ paths:
   /:
     get:
       operationId: index
+      tags: [service]
       summary: What this service is.
 {%- if values.withAuth %}
       security: []
@@ -125,6 +135,7 @@ paths:
   /db:
     get:
       operationId: db
+      tags: [database]
       summary: Runs SELECT now() on PostgreSQL. The answer is the database's clock, or the error.
       responses:
         "200":
@@ -150,6 +161,7 @@ paths:
           type: string
     get:
       operationId: lookup
+      tags: [cache]
       summary: A deliberately slow lookup fronted by the Valkey cache. The first call for a key pays the cost; repeat calls from any replica return the stored answer, with its original computedAt, until the TTL (${{ values.cacheTtl }}) passes or the key is evicted.
       responses:
         "200":
@@ -164,6 +176,7 @@ paths:
 {%- endif %}
     delete:
       operationId: evict
+      tags: [cache]
       summary: Evicts a key, so the next lookup is computed again.
       responses:
         "200":
@@ -177,6 +190,7 @@ paths:
   /events:
     post:
       operationId: publish
+      tags: [events]
       summary: Publishes the request body, as it is, to the `${{ values.kafkaTopic }}` topic.
       requestBody:
         required: true
@@ -203,6 +217,7 @@ paths:
 {%- endif %}
     get:
       operationId: recent
+      tags: [events]
       summary: The last 20 events THIS replica consumed from the topic, newest first. Replicas share the consumer group, so each sees its own partitions.
       responses:
         "200":

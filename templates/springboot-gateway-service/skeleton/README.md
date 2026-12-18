@@ -53,13 +53,20 @@ Every route is public. See `docs/architecture.md` to require a Keycloak JWT.
 | `/` | Gateway info |
 | `/actuator/health/liveness`, `/readiness` | Kubernetes probes |
 | `/actuator/prometheus` | Metrics for the platform's Prometheus |
+| `/openapi.yaml` | The gateway's contract, `api/openapi.yaml`, as committed |
+| `/swagger-ui.html` | Swagger UI on that contract; "Try it out" calls this instance |
 | `/actuator/gateway/routes`, `/actuator/circuitbreakers` | Routes and breaker states{% if values.withAuth %} (realm role `gateway-admin`){% else %} (closed while authentication is off){% endif %} |
 
 The gateway's own contract — the landing page, the actuator, and the limits
 and fallbacks it adds in front of every route — is `api/openapi.yaml`,
 registered in the catalog as `${{ values.name }}-api` (the Console lists it
-under Design → API & Spec). What the upstream answers is the upstream's
-contract. Add a route and a path item together.
+under Design → API & Spec), served as committed at `/openapi.yaml` and shown
+by Swagger UI at `/swagger-ui.html`. What the upstream answers is the
+upstream's contract. Add a route and a path item together: the routes are
+configuration, not controllers, so nothing is generated from the file here.
+
+The gateway has no Arconia Dev UI: it runs on WebFlux, and the Dev UI is a
+Servlet application.
 
 ## Add a route
 

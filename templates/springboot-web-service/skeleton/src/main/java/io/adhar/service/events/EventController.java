@@ -4,28 +4,24 @@ package io.adhar.service.events;
 import java.util.ArrayList;
 import java.util.Deque;
 import java.util.List;
-import java.util.Map;
 import java.util.concurrent.ConcurrentLinkedDeque;
 
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.http.HttpStatus;
 import org.springframework.kafka.annotation.KafkaListener;
 import org.springframework.kafka.core.KafkaTemplate;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
+
+import io.adhar.service.api.EventsApi;
+import io.adhar.service.api.model.Published;
 
 /**
  * Round-trips events through Kafka: {@code POST /events} produces to the topic,
  * the {@link KafkaListener} below consumes it, and {@code GET /events} shows
- * what this replica received most recently.
+ * what this replica received most recently. The paths, media types and statuses
+ * are the {@code events} operations of api/openapi.yaml (the generated {@link EventsApi}).
  */
 @RestController
-@RequestMapping("/events")
-public class EventController {
+public class EventController implements EventsApi {
 
     private static final int RECENT = 20;
 
@@ -39,14 +35,13 @@ public class EventController {
         this.topic = topic;
     }
 
-    @PostMapping
-    @ResponseStatus(HttpStatus.ACCEPTED)
-    public Map<String, String> publish(@RequestBody String payload) {
+    @Override
+    public Published publish(String payload) {
         kafka.send(topic, payload);
-        return Map.of("topic", topic, "status", "sent");
+        return new Published(topic, Published.StatusEnum.SENT);
     }
 
-    @GetMapping
+    @Override
     public List<String> recent() {
         return new ArrayList<>(received);
     }

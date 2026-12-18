@@ -11,6 +11,7 @@ metadata:
     adhar.io/application: ${{ values.name }}
 spec:
   groups:
+{%- if values.enableAlerts or not values.inServiceBatch %}
     - name: ${{ values.name }}.availability
       rules:
         - alert: ApplicationPodRestarting
@@ -48,4 +49,42 @@ spec:
             description: More than 5% of ${{ values.name }} requests answered 5xx for ten minutes (SLO ${{ values.sloTarget or '99.9' }}%).
 {%- if values.runbookUrl %}
             runbook_url: "${{ values.runbookUrl }}"
+{%- endif %}
+{%- endif %}
+{%- if values.inServiceBatch %}
+    # The in-service batch jobs. There is no BatchJob, so the platform composes no
+    # batch alerts for them: these are the service's own, on the scheduler
+    # metrics Quarkus publishes at /q/metrics (quarkus.scheduler.metrics.enabled;
+    # the PodMonitor scrapes it). They ship with the in-service jobs even when the
+    # availability alerts above were not asked for (deploy/base/kustomization.yaml):
+    # nothing else watches those runs.
+    - name: ${{ values.name }}.batch
+      rules:
+        # A scheduled run that threw: nothing was committed, and its trigger's
+        # next fire runs it again.
+        - alert: BatchInServiceRunFailed
+          expr: sum by (namespace, method) (increase(scheduled_methods_seconds_count{pod=~"${{ values.name }}-[a-z0-9]+-[a-z0-9]+",exception!="none"}[15m])) > 0
+          labels:
+            severity: ${{ values.tier or 'standard' }}
+            application: ${{ values.name }}
+          annotations:
+            summary: A ${{ values.name }} in-service batch run failed
+            description: An in-service batch job of ${{ values.name }} failed in the last fifteen minutes. Its logs carry the error.
+{%- if values.runbookUrl %}
+            runbook_url: "${{ values.runbookUrl }}"
+{%- endif %}
+        # A run that has held its job for more than half an hour: it shares the
+        # pod with request traffic, and it blocks its trigger's next slots.
+        - alert: BatchInServiceRunStuck
+          expr: max by (namespace, method) (scheduled_methods_running_seconds_max{pod=~"${{ values.name }}-[a-z0-9]+-[a-z0-9]+"}) > 1800
+          for: 5m
+          labels:
+            severity: ${{ values.tier or 'standard' }}
+            application: ${{ values.name }}
+          annotations:
+            summary: A ${{ values.name }} in-service batch run is stuck
+            description: An in-service batch job of ${{ values.name }} has been running for more than thirty minutes.
+{%- if values.runbookUrl %}
+            runbook_url: "${{ values.runbookUrl }}"
+{%- endif %}
 {%- endif %}

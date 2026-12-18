@@ -14,6 +14,7 @@
   <properties>
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
     <maven.compiler.release>21</maven.compiler.release>
+    <maven.compiler.parameters>true</maven.compiler.parameters>
     <!-- 3.33 LTS. On 3.15.1 app-ci's source scan failed with six HIGH findings
          in what that BOM manages: quarkus-rest (CVE-2025-1247),
          quarkus-vertx-http (CVE-2026-39852, CVE-2026-50559 - no fixed release
@@ -21,6 +22,9 @@
          CVE-2026-42198, CVE-2026-54291; this BOM manages 42.7.13). Move
          quarkus-micrometer-registry-otlp with it. -->
     <quarkus.platform.version>3.33.4.1</quarkus.platform.version>
+    <!-- Generates the JAX-RS interfaces and models from api/openapi.yaml. -->
+    <openapi-generator.version>7.28.0</openapi-generator.version>
+    <surefire.version>3.5.3</surefire.version>
     <!-- Build a runnable uber-jar so buildpacks can turn it into the image. -->
     <quarkus.package.jar.type>uber-jar</quarkus.package.jar.type>
   </properties>
@@ -67,6 +71,21 @@
       <groupId>io.quarkus</groupId>
       <artifactId>quarkus-smallrye-health</artifactId>
     </dependency>
+    <!-- Serves api/openapi.yaml - the committed contract, copied to
+         META-INF/openapi.yaml below, not a document scanned from the code - at
+         /q/openapi, with Swagger UI at /q/swagger-ui. -->
+    <dependency>
+      <groupId>io.quarkus</groupId>
+      <artifactId>quarkus-smallrye-openapi</artifactId>
+    </dependency>
+    <!-- Serves /q/metrics in the Prometheus format. The platform's PodMonitor
+         scrapes it for request rate, status codes and the latency histogram
+         the catalog Metrics tab and the per-application Grafana dashboard read
+         (http_server_requests_seconds). -->
+    <dependency>
+      <groupId>io.quarkus</groupId>
+      <artifactId>quarkus-micrometer-registry-prometheus</artifactId>
+    </dependency>
     <!-- The OTLP registry is a Quarkiverse extension, not part of quarkus-bom,
          so it carries its own version. (As io.quarkus:… with no version the
          POM did not resolve at all.) -->
@@ -76,6 +95,14 @@
       <!-- Tracks the Quarkus line: 3.6.0 is built against Quarkus 3.33. -->
       <version>3.6.0</version>
     </dependency>
+{%- if values.withAuth %}
+    <!-- Bearer-token authentication against the platform's Keycloak (realm
+         `adhar`). In dev mode and the tests, Dev Services start a Keycloak. -->
+    <dependency>
+      <groupId>io.quarkus</groupId>
+      <artifactId>quarkus-oidc</artifactId>
+    </dependency>
+{%- endif %}
 {%- if values.withDatabase %}
     <dependency>
       <groupId>io.quarkus</groupId>
@@ -84,6 +111,53 @@
     <dependency>
       <groupId>io.quarkus</groupId>
       <artifactId>quarkus-agroal</artifactId>
+    </dependency>
+{%- endif %}
+{%- if values.inServiceBatch %}
+    <!-- In-service batch jobs: Quarkus's Quartz scheduler with a clustered JDBC
+         job store in this service's own PostgreSQL, so every replica shares one
+         schedule and a slot runs once across them. Flyway creates the Quartz
+         tables and the sample job's tables (src/main/resources/db/migration). -->
+    <dependency>
+      <groupId>io.quarkus</groupId>
+      <artifactId>quarkus-quartz</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>io.quarkus</groupId>
+      <artifactId>quarkus-flyway</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>io.quarkus</groupId>
+      <artifactId>quarkus-flyway-postgresql</artifactId>
+    </dependency>
+{%- endif %}
+{%- if values.withCache %}
+    <!-- Valkey (Redis-compatible) as the store behind Quarkus's cache
+         annotations (@CacheResult, @CacheInvalidate), so every replica shares
+         one cache. Brings the Redis client. -->
+    <dependency>
+      <groupId>io.quarkus</groupId>
+      <artifactId>quarkus-redis-cache</artifactId>
+    </dependency>
+{%- endif %}
+{%- if values.withKafka %}
+    <!-- Kafka through SmallRye Reactive Messaging: an Emitter produces, an
+         @Incoming method consumes. -->
+    <dependency>
+      <groupId>io.quarkus</groupId>
+      <artifactId>quarkus-messaging-kafka</artifactId>
+    </dependency>
+{%- endif %}
+{%- if values.withTemporal %}
+    <!-- A Temporal CLIENT (design 0029 §10.3): the Temporal Java SDK, connected
+         by temporal/TemporalClientProducer exactly the way the platform's
+         DurableWorker composes the connection (ADHAR_TEMPORAL_*: TLS against the
+         platform's CA, this service's Keycloak token). The version is the one
+         adhar-kit's BOM manages for the Spring services. -->
+    <dependency>
+      <groupId>io.temporal</groupId>
+      <artifactId>temporal-sdk</artifactId>
+      <version>1.42.0</version>
     </dependency>
 {%- endif %}
 
@@ -104,6 +178,43 @@
       <version>1.5.2</version>
       <scope>test</scope>
     </dependency>
+{%- if values.withAuth %}
+    <!-- KeycloakTestClient: ApiIT asks the Dev Services Keycloak for a real
+         access token. -->
+    <dependency>
+      <groupId>io.quarkus</groupId>
+      <artifactId>quarkus-test-keycloak-server</artifactId>
+      <scope>test</scope>
+    </dependency>
+    <!-- It brings REST Assured without its XML module, which Quarkus's test
+         extension loads when REST Assured is present: every @QuarkusTest then
+         fails with NoClassDefFoundError JAXBObjectMapperFactory. Declared
+         directly, it comes whole. -->
+    <dependency>
+      <groupId>io.rest-assured</groupId>
+      <artifactId>rest-assured</artifactId>
+      <scope>test</scope>
+    </dependency>
+{%- endif %}
+{%- if values.inServiceBatch %}
+    <!-- RolloutEnvIT starts the packaged application on a real PostgreSQL: it
+         migrates the database and starts the clustered scheduler at startup. -->
+    <dependency>
+      <groupId>org.testcontainers</groupId>
+      <artifactId>testcontainers-postgresql</artifactId>
+      <scope>test</scope>
+    </dependency>
+{%- endif %}
+{%- if values.withTemporal %}
+    <!-- ApiIT runs the client against the SDK's in-process test server, bound
+         to a local port, so the integration tests need no Temporal of their own. -->
+    <dependency>
+      <groupId>io.temporal</groupId>
+      <artifactId>temporal-testing</artifactId>
+      <version>1.42.0</version>
+      <scope>test</scope>
+    </dependency>
+{%- endif %}
   </dependencies>
 
   <build>
@@ -117,16 +228,109 @@
           <execution>
             <goals>
               <goal>build</goal>
+              <goal>generate-code</goal>
+              <goal>generate-code-tests</goal>
             </goals>
           </execution>
         </executions>
+      </plugin>
+      <!-- Contract first: api/openapi.yaml is the source of truth. The JAX-RS
+           interfaces (io.adhar.service.api) and their models
+           (io.adhar.service.api.model) are generated from it on every build, and
+           the resource classes implement them, so a resource that drifts from
+           the contract does not compile, and each method answers with the
+           success status the contract gives it. Only the application's operations are
+           generated: FILTER keeps the operations tagged with one of the tags
+           listed, which leaves out what Quarkus itself serves (tags `health`
+           and `metrics`). Tag a new operation with one of these, or add its
+           tag here. -->
+      <plugin>
+        <groupId>org.openapitools</groupId>
+        <artifactId>openapi-generator-maven-plugin</artifactId>
+        <version>${openapi-generator.version}</version>
+        <executions>
+          <execution>
+            <id>api</id>
+            <goals>
+              <goal>generate</goal>
+            </goals>
+            <configuration>
+              <inputSpec>${project.basedir}/api/openapi.yaml</inputSpec>
+              <generatorName>jaxrs-spec</generatorName>
+              <!-- The Quarkus flavour: each operation's success status in the
+                   contract (202, 204, ...) becomes @ResponseStatus on the
+                   generated method, so the status codes follow the contract too. -->
+              <library>quarkus</library>
+              <apiPackage>io.adhar.service.api</apiPackage>
+              <modelPackage>io.adhar.service.api.model</modelPackage>
+              <openapiNormalizer>FILTER=tag:service|database|cache|events</openapiNormalizer>
+              <generateSupportingFiles>false</generateSupportingFiles>
+              <generateApiTests>false</generateApiTests>
+              <generateModelTests>false</generateModelTests>
+              <generateApiDocumentation>false</generateApiDocumentation>
+              <generateModelDocumentation>false</generateModelDocumentation>
+              <configOptions>
+                <interfaceOnly>true</interfaceOnly>
+                <useJakartaEe>true</useJakartaEe>
+                <useTags>true</useTags>
+                <returnResponse>false</returnResponse>
+                <useSwaggerAnnotations>false</useSwaggerAnnotations>
+                <useMicroProfileOpenAPIAnnotations>false</useMicroProfileOpenAPIAnnotations>
+                <useBeanValidation>false</useBeanValidation>
+                <openApiNullable>false</openApiNullable>
+                <dateLibrary>java8</dateLibrary>
+                <hideGenerationTimestamp>true</hideGenerationTimestamp>
+                <sourceFolder>src/gen/java</sourceFolder>
+              </configOptions>
+            </configuration>
+          </execution>
+        </executions>
+      </plugin>
+      <!-- Serves the same file: SmallRye OpenAPI reads META-INF/openapi.yaml,
+           and application.properties switches its code scanning off, so
+           /q/openapi and Swagger UI show the committed contract. -->
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-resources-plugin</artifactId>
+        <version>3.3.1</version>
+        <executions>
+          <execution>
+            <id>openapi-document</id>
+            <phase>generate-resources</phase>
+            <goals>
+              <goal>copy-resources</goal>
+            </goals>
+            <configuration>
+              <outputDirectory>${project.build.outputDirectory}/META-INF</outputDirectory>
+              <resources>
+                <resource>
+                  <directory>${project.basedir}/api</directory>
+                  <includes>
+                    <include>openapi.yaml</include>
+                  </includes>
+                </resource>
+              </resources>
+            </configuration>
+          </execution>
+        </executions>
+      </plugin>
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-surefire-plugin</artifactId>
+        <version>${surefire.version}</version>
+        <configuration>
+          <systemPropertyVariables>
+            <java.util.logging.manager>org.jboss.logmanager.LogManager</java.util.logging.manager>
+            <maven.home>${maven.home}</maven.home>
+          </systemPropertyVariables>
+        </configuration>
       </plugin>
       <!-- Runs the *IT integration tests against the packaged application in
            `integration-test` and fails the build in `verify`. -->
       <plugin>
         <groupId>org.apache.maven.plugins</groupId>
         <artifactId>maven-failsafe-plugin</artifactId>
-        <version>3.5.3</version>
+        <version>${surefire.version}</version>
         <executions>
           <execution>
             <goals>

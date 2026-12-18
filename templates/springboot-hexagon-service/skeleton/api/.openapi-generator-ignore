@@ -1,0 +1,4 @@
+# Files openapi-generator does not write from api/openapi.yaml (see pom.xml).
+# The `actuator` tag documents what Spring Boot Actuator already serves; an
+# interface for it would map nothing and only invite a second implementation.
+**/ActuatorApi.java

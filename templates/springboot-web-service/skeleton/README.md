@@ -141,8 +141,9 @@ adhar workflow submit --from template/${{ values.name }}-db-migration-check \
 ## Endpoints
 
 {% if values.withAuth -%}
-Every endpoint except `/actuator/health*` and `/actuator/info` requires a bearer
-JWT from the platform's Keycloak realm `adhar` (`Authorization: Bearer <token>`).
+Every endpoint except `/`, the actuator and the API documentation
+(`/openapi.yaml`, `/swagger-ui.html`) requires a bearer JWT from the platform's
+Keycloak realm `adhar` (`Authorization: Bearer <token>`).
 {%- else -%}
 Every endpoint is public. See `application.properties` to require a Keycloak JWT.
 {%- endif %}
@@ -152,6 +153,8 @@ Every endpoint is public. See `application.properties` to require a Keycloak JWT
 | `/` | Service info |
 | `/actuator/health` | Actuator health |
 | `/actuator/health/liveness`, `/readiness` | Kubernetes probes |
+| `/openapi.yaml` | The contract, `api/openapi.yaml`, as committed |
+| `/swagger-ui.html` | Swagger UI on that contract; "Try it out" calls this instance |
 {%- if values.withDatabase %}
 | `/db` | Checks the PostgreSQL connection |
 {%- endif %}
@@ -164,9 +167,26 @@ Every endpoint is public. See `application.properties` to require a Keycloak JWT
 | `GET /events` | Last 20 events this replica consumed |
 {%- endif %}
 
+### API first
+
 The contract is `api/openapi.yaml`, registered in the catalog as
-`${{ values.name }}-api` (the Console lists it under Design → API & Spec).
-Change a controller and the file together.
+`${{ values.name }}-api` (the Console lists it under Design → API & Spec), and
+the code follows it:
+
+1. Change the operation in `api/openapi.yaml` (a path, a parameter, a schema;
+   give a new operation a `tags:` entry, which names its interface).
+2. `mvn compile` regenerates the interfaces in `io.adhar.service.api` (one per
+   tag: `ServiceApi`{% if values.withDatabase %}, `DatabaseApi`{% endif %}{% if values.withCache %}, `CacheApi`{% endif %}{% if values.withKafka %}, `EventsApi`{% endif %}) and the models in
+   `io.adhar.service.api.model`, under `target/generated-sources/openapi`.
+   Nothing generated is committed.
+3. Implement the interface in a `@RestController`. A controller that no
+   longer matches the contract does not compile.
+
+Swagger UI at `/swagger-ui.html` shows the committed file (served at
+`/openapi.yaml`), so what a client reads there is what the catalog publishes;
+the Karate tests check the running service against it. The `actuator`
+operations are documented but not generated (`api/.openapi-generator-ignore`):
+Spring Boot serves them.
 
 ## Layout
 
@@ -176,7 +196,7 @@ Change a controller and the file together.
 ├── settings.xml         # platform Nexus (maven-public)
 ├── compose.yaml         # local backing services for `mvn spring-boot:run`
 ├── project.toml         # buildpack: BP_MAVEN_SETTINGS_PATH
-├── api/openapi.yaml     # the HTTP contract, published in the catalog
+├── api/openapi.yaml     # the HTTP contract: generates io.adhar.service.api, served at /openapi.yaml
 ├── src/main/java/io/adhar/service/
 │   ├── Application.java
 │   ├── HelloController.java
@@ -219,6 +239,17 @@ docker compose up -d          # the backing services (and Temporal) on localhost
 {%- endif %}
 mvn -s settings.xml spring-boot:run
 ```
+
+While it runs:
+
+- **Arconia Dev UI** at <http://localhost:${{ values.port }}/a/dev>: the
+  configuration properties and where each value came from, the environment,
+  loggers (change a level live), the log stream and the auto-configurations
+  in effect. It answers only requests to localhost, and exists only in
+  `spring-boot:run`: the dependency is optional, so the packaged jar (and the
+  image) leaves it out.
+- **Swagger UI** at <http://localhost:${{ values.port }}/swagger-ui.html>, on the
+  committed contract.
 {%- if values.withCache %}
 
 ```sh

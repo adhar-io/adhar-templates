@@ -13,7 +13,8 @@ A **Spring Boot (Web MVC)** service scaffolded from the Adhar `springboot-web-se
 | App workflows | `deploy/base/workflows/` — Argo Workflows definitions, promoted with the image (see the README) |
 | Local backing services | `compose.yaml` — `docker compose up -d` |
 | Build | the platform `app-ci` pipeline, on every push — nothing to define here |
-| Its HTTP interface | `api/openapi.yaml`, in the catalog as `${{ values.name }}-api` |
+| Its HTTP interface | `api/openapi.yaml`, in the catalog as `${{ values.name }}-api`. API first: the build generates the controllers' interfaces from it, the service serves it at `/openapi.yaml` and Swagger UI at `/swagger-ui.html` shows it (see the README) |
+| Development console | the Arconia Dev UI at `http://localhost:${{ values.port }}/a/dev` while `mvn spring-boot:run` runs: configuration, loggers, logs, auto-configurations. Never in the image |
 {%- if values.inServiceBatch %}
 | In-service batch jobs | `src/main/java/io/adhar/service/batch/` — a sample Spring Batch job on Adhar Kit's clustered Quartz scheduler, its triggers in `application.properties`; see [Operations](operations.md#in-service-batch-jobs) |
 {%- endif %}

@@ -1,0 +1,13 @@
+# The identity the service runs as: its own ServiceAccount rather than the
+# namespace's `default`, so nothing granted to `default` reaches it and its
+# pods are attributable in audit logs. The service calls no Kubernetes API —
+# it needs no Role — so no API token is mounted into its pods either.
+# Grant a Role here, and set automountServiceAccountToken to true, only when
+# the code starts calling the API.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: ${{ values.name }}
+  labels:
+    app: ${{ values.name }}
+automountServiceAccountToken: false

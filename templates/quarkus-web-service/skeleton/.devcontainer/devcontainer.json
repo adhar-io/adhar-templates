@@ -12,7 +12,7 @@
       // the image ships. Change both together (post-create.sh warns when they differ).
       "BASE_IMAGE": "mcr.microsoft.com/devcontainers/java:3-21-trixie",
       // Clients for the backing services ${{ values.name }} was created with.
-      "CLIENT_PACKAGES": "{% if values.withDatabase %}postgresql-client {% endif %}"
+      "CLIENT_PACKAGES": "{% if values.withDatabase %}postgresql-client {% endif %}{% if values.withCache %}valkey-tools {% endif %}{% if values.withKafka %}kcat {% endif %}"
     }
   },
   "features": {
@@ -20,7 +20,7 @@
     "ghcr.io/devcontainers/features/java:1": { "version": "none", "installMaven": true, "mavenVersion": "3.9", "installGradle": false },
     // kubectl and Helm.
     "ghcr.io/devcontainers/features/kubectl-helm-minikube:1": { "version": "latest", "helm": "latest", "minikube": "none" },
-    // The host's Docker engine, for Testcontainers and Dev Services in `mvn verify`. Never Docker-in-Docker.
+    // The host's Docker engine, for Dev Services (`quarkus dev`, `mvn verify`) and compose.yaml. Never Docker-in-Docker.
     "ghcr.io/devcontainers/features/docker-outside-of-docker:1": { "moby": false }
   },
   // Testcontainers publishes its containers' ports on the HOST engine: this name
@@ -36,11 +36,16 @@
     "OTEL_RESOURCE_ATTRIBUTES": "service.namespace=adhar,deployment.environment.name=local,deployment.environment=local",
     // Testcontainers: the host engine's published ports, not the bridge gateway
     // (where Docker Desktop does not listen; see README.md).
-    "TESTCONTAINERS_HOST_OVERRIDE": "host.docker.internal"
+    "TESTCONTAINERS_HOST_OVERRIDE": "host.docker.internal",
+    // `docker compose up -d` reads compose.yaml, then .devcontainer/compose.yaml, which
+    // runs those services in this container's network (see README.md).
+    "COMPOSE_FILE": "${containerWorkspaceFolder}/compose.yaml:${containerWorkspaceFolder}/.devcontainer/compose.yaml"
   },
   "forwardPorts": [${{ values.port }}, 5005],
   "portsAttributes": {
-    "${{ values.port }}": { "label": "${{ values.name }}", "onAutoForward": "notify" },
+    // `quarkus dev` serves the application, its Dev UI (/q/dev-ui) and Swagger UI
+    // (/q/swagger-ui) on this one port.
+    "${{ values.port }}": { "label": "${{ values.name }} (Dev UI: /q/dev-ui)", "onAutoForward": "notify" },
     "5005": { "label": "Java debugger (JDWP)", "onAutoForward": "silent" }
   },
   "postCreateCommand": "bash .devcontainer/post-create.sh",
@@ -69,7 +74,8 @@
         "java.compile.nullAnalysis.mode": "automatic",
         "java.jdt.ls.lombokSupport.enabled": true,
         "redhat.telemetry.enabled": false,
-        "yaml.schemas": { "kubernetes": ["deploy/**/*.yaml", "!deploy/**/kustomization.yaml", "!deploy/**/kustomizeconfig.yaml"] }
+        "yaml.schemas": { "kubernetes": ["deploy/**/*.yaml", "!deploy/**/kustomization.yaml", "!deploy/**/kustomizeconfig.yaml", "!deploy/base/cache.yaml", "!deploy/base/kafka.yaml", "!deploy/base/durableworker.yaml"] },
+        "yaml.customTags": ["!reset sequence", "!reset mapping", "!override sequence", "!override mapping"]
       }
     },
     "jetbrains": {

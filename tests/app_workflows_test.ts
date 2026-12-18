@@ -27,7 +27,7 @@ import { exists, read, ROOT, type Template, templates, valueKeys, valuesFor } fr
 // deno-lint-ignore no-explicit-any
 type Doc = Record<string, any>
 
-const WEB = ['springboot-web-service', 'python-web-service'].map((id) => templates().find((t) => t.id === id) as Template)
+const WEB = ['springboot-web-service', 'python-web-service', 'quarkus-web-service'].map((id) => templates().find((t) => t.id === id) as Template)
 const DIR = 'deploy/base/workflows'
 
 function render(t: Template, rel: string, v: Values): string {

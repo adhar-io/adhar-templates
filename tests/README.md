@@ -107,7 +107,7 @@ resolution (`kit_artifacts_test.ts`; this happened with `adhar-kit-temporal`).
   and the `temporal-w-<name>` client secret where that ConfigMap says, or run
   `ApiIT` against the starter's in-process test server; or renders any of it
   without the option (`temporal_client_test.ts`).
-- is `springboot-web-service` or `python-web-service` and does not list
+- is `springboot-web-service`, `python-web-service` or `quarkus-web-service` and does not list
   `deploy/base/workflows` exactly once in `deploy/base`, or its **Database
   check workflow** option (`withWorkflows`, design 0026 §5.3) renders the
   `<name>-db-migration-check` WorkflowTemplate without the database, names a
@@ -119,6 +119,14 @@ resolution (`kit_artifacts_test.ts`; this happened with `adhar-kit-temporal`).
 - is a Spring skeleton that ships `micrometer-registry-otlp` without
   `spring-boot-opentelemetry`: Spring Boot 4 then never wires the OTLP
   registry and every metric stays in the pod (`otlp_metrics_test.ts`).
+- is a Spring Boot template with a Servlet web server (web, hexagon, Temporal
+  worker) without `io.arconia:arconia-dev` as a runtime, optional, versioned
+  dependency (the image would carry it, or arconia-bom would re-manage what
+  the service ships), or a WebFlux or batch template with it; is an API-first
+  template (Spring web and hexagon, Quarkus) that does not generate its
+  interfaces from `api/openapi.yaml`, has an operation without a tag, or a tag
+  whose `<Tag>Api` nothing implements; or shows in Swagger UI anything but the
+  committed file (`dev_experience_test.ts`).
 
 It also runs the shared `app-ci.sh` with stand-ins for `gitleaks` and `trivy`
 (`lib/app-ci-gates.sh`) and fails when its scanner gates stop calling them the

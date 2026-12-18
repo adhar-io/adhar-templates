@@ -1,0 +1,19 @@
+# Prometheus scrapes the service's own metrics (/q/metrics, Micrometer's
+# Prometheus registry): request rate, status codes and the latency histogram
+# (http_server_requests_seconds) the catalog Metrics tab and the
+# per-application Grafana dashboard read. kube-prometheus selects every
+# PodMonitor on the cluster, so nothing else needs to change.
+apiVersion: monitoring.coreos.com/v1
+kind: PodMonitor
+metadata:
+  name: ${{ values.name }}
+  labels:
+    app: ${{ values.name }}
+spec:
+  selector:
+    matchLabels:
+      app: ${{ values.name }}
+  podMetricsEndpoints:
+    - port: http
+      path: /q/metrics
+      interval: 30s

@@ -1,11 +1,18 @@
 # The service's HTTP interface, published in the catalog as
 # ${{ values.name }}-api (catalog-info.yaml) and listed by the Console under
-# Design → API & Spec. This file is the contract: keep it in step with
-# src/main/java/io/adhar/service/GreetingResource.java — the Karate features
-# in src/test/resources/karate check the running service against these paths.
-# Nothing generates a document at runtime (quarkus-smallrye-openapi is not in
-# pom.xml); if it is added, what it serves at /q/openapi must agree with this
-# file.
+# Design → API & Spec. This file is the contract, and the code follows it:
+#   * the build generates the JAX-RS interfaces and models from it
+#     (openapi-generator in pom.xml; io.adhar.service.api), and the resource
+#     classes implement them — change an operation here and the code that no
+#     longer matches it does not compile;
+#   * the build copies it to META-INF/openapi.yaml, which the running service
+#     serves at /q/openapi and Swagger UI shows at /q/swagger-ui (nothing is
+#     scanned from the code);
+#   * the Karate features in src/test/resources/karate check the running
+#     service against these paths.
+# Tags decide what is generated: `service`, `database`, `cache` and `events`
+# are the application's (the FILTER in pom.xml); `health` and `metrics` are
+# served by Quarkus itself and only documented here.
 openapi: 3.1.0
 info:
   title: ${{ values.name }}
@@ -14,11 +21,41 @@ info:
 servers:
   # dev. Each environment serves its own host: <name>.<environment>.<platform domain>.
   - url: https://${{ values.hostname }}
+{%- if values.withAuth %}
+# Every operation needs a bearer JWT from the platform's Keycloak realm `adhar`
+# (quarkus-oidc, application.properties), except those that say `security: []`
+# below: the landing page, the probes, the metrics and this document.
+security:
+  - bearerAuth: []
+{%- endif %}
+tags:
+  - name: service
+    description: What the service is, and the probe the Rollout calls.
+{%- if values.withDatabase %}
+  - name: database
+    description: The service's PostgreSQL.
+{%- endif %}
+{%- if values.withCache %}
+  - name: cache
+    description: Lookups behind the Valkey cache.
+{%- endif %}
+{%- if values.withKafka %}
+  - name: events
+    description: The Kafka event stream.
+{%- endif %}
+  - name: health
+    description: SmallRye Health (quarkus-smallrye-health). Served by Quarkus; not generated.
+  - name: metrics
+    description: Micrometer's Prometheus registry. Served by Quarkus; not generated.
 paths:
   /:
     get:
       operationId: index
       summary: What this service is.
+      tags: [service]
+{%- if values.withAuth %}
+      security: []
+{%- endif %}
       responses:
         "200":
           description: The service's name and status.
@@ -32,6 +69,10 @@ paths:
     get:
       operationId: healthz
       summary: The probe both the liveness and the readiness check in deploy/base/rollout.yaml call. Answers while the process serves HTTP and checks nothing else.
+      tags: [service]
+{%- if values.withAuth %}
+      security: []
+{%- endif %}
       responses:
         "200":
           description: Up.
@@ -43,8 +84,11 @@ paths:
   /q/health:
     get:
       operationId: health
-      summary: SmallRye Health, aggregated over every check (quarkus-smallrye-health).
+      summary: SmallRye Health, aggregated over every check.
       tags: [health]
+{%- if values.withAuth %}
+      security: []
+{%- endif %}
       responses:
         "200":
           description: UP.
@@ -63,6 +107,9 @@ paths:
       operationId: live
       summary: The liveness checks.
       tags: [health]
+{%- if values.withAuth %}
+      security: []
+{%- endif %}
       responses:
         "200":
           description: Live.
@@ -79,8 +126,11 @@ paths:
   /q/health/ready:
     get:
       operationId: ready
-      summary: The readiness checks{% if values.withDatabase %}, the database connection among them (Agroal's "Database connections health check"){% endif %}.
+      summary: The readiness checks — one for each backing service the service was created with{% if values.withDatabase %}, the database connection among them{% endif %}.
       tags: [health]
+{%- if values.withAuth %}
+      security: []
+{%- endif %}
       responses:
         "200":
           description: Ready.
@@ -94,22 +144,129 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Health"
+  /q/metrics:
+    get:
+      operationId: metrics
+      summary: Metrics in the Prometheus text format, scraped by the platform's PodMonitor; includes the http_server_requests_seconds histogram the dashboard draws p50/p95 from.
+      tags: [metrics]
+{%- if values.withAuth %}
+      security: []
+{%- endif %}
+      responses:
+        "200":
+          description: The metrics.
+          content:
+            text/plain:
+              schema:
+                type: string
 {%- if values.withDatabase %}
   /db:
     get:
       operationId: db
       summary: Runs SELECT now() on PostgreSQL. The answer is the database's clock, or the error.
+      tags: [database]
       responses:
         "200":
           description: Whether this replica can query its database. The outcome is in the body — a failed query still answers 200.
           content:
             application/json:
               schema:
-                oneOf:
-                  - $ref: "#/components/schemas/DatabaseOk"
-                  - $ref: "#/components/schemas/DatabaseError"
+                $ref: "#/components/schemas/DatabaseStatus"
+{%- if values.withAuth %}
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+{%- endif %}
+{%- endif %}
+{%- if values.withCache %}
+  /cache/{key}:
+    parameters:
+      - name: key
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: lookup
+      summary: A deliberately slow lookup fronted by the Valkey cache. The first call for a key pays the cost; repeat calls from any replica return the stored answer, with its original computedAt, until the TTL (${{ values.cacheTtl }}) passes or the key is evicted.
+      tags: [cache]
+      responses:
+        "200":
+          description: The lookup, computed now or served from the cache.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Lookup"
+{%- if values.withAuth %}
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+{%- endif %}
+    delete:
+      operationId: evict
+      summary: Evicts a key, so the next lookup is computed again.
+      tags: [cache]
+      responses:
+        "204":
+          description: Evicted.
+{%- if values.withAuth %}
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+{%- endif %}
+{%- endif %}
+{%- if values.withKafka %}
+  /events:
+    post:
+      operationId: publish
+      summary: Publishes the request body, as it is, to the `${{ values.kafkaTopic }}` topic.
+      tags: [events]
+      requestBody:
+        required: true
+        content:
+          text/plain:
+            schema:
+              type: string
+      responses:
+        "202":
+          description: Handed to the producer.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Published"
+        "400":
+          description: No body.
+{%- if values.withAuth %}
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+{%- endif %}
+    get:
+      operationId: recent
+      summary: The last 20 events THIS replica consumed from the topic, newest first. Replicas share the consumer group, so each sees its own partitions.
+      tags: [events]
+      responses:
+        "200":
+          description: The payloads, as published.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: string
+{%- if values.withAuth %}
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+{%- endif %}
 {%- endif %}
 components:
+{%- if values.withAuth %}
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: An access token from the platform's Keycloak realm `adhar`, verified against the realm's signing keys.
+  responses:
+    Unauthorized:
+      description: No bearer token, or one the service cannot verify.
+{%- endif %}
   schemas:
     ServiceInfo:
       type: object
@@ -144,23 +301,44 @@ components:
               data:
                 type: object
 {%- if values.withDatabase %}
-    DatabaseOk:
+    DatabaseStatus:
       type: object
-      required: [db, now]
+      required: [db]
       properties:
         db:
           type: string
-          enum: [ok]
+          enum: [ok, error]
         now:
           type: string
-          description: The database server's clock, as PostgreSQL prints it.
-    DatabaseError:
-      type: object
-      required: [db, error]
-      properties:
-        db:
-          type: string
-          enum: [error]
+          description: When db is ok, the database server's clock, as PostgreSQL prints it.
         error:
           type: string
+          description: When db is error, why the query failed.
+{%- endif %}
+{%- if values.withCache %}
+    Lookup:
+      type: object
+      required: [key, value, computedAt]
+      properties:
+        key:
+          type: string
+        value:
+          type: string
+          description: The key in upper case — stands in for a database or downstream call.
+        computedAt:
+          type: string
+          format: date-time
+          description: When the value was computed; a cached answer keeps the time of the call that produced it.
+{%- endif %}
+{%- if values.withKafka %}
+    Published:
+      type: object
+      required: [topic, status]
+      properties:
+        topic:
+          type: string
+          description: ${{ values.kafkaTopic }}
+        status:
+          type: string
+          enum: [sent]
 {%- endif %}

@@ -58,6 +58,17 @@
       <groupId>org.springframework.boot</groupId>
       <artifactId>spring-boot-starter-actuator</artifactId>
     </dependency>
+    <!-- Swagger UI at /swagger-ui.html, showing the gateway's contract,
+         api/openapi.yaml, which the build serves at /openapi.yaml
+         (springdoc.swagger-ui.url in application.yaml). springdoc's WebFlux
+         flavour: the gateway runs on WebFlux, where adhar-kit-docs (Spring MVC)
+         does not apply. 3.2.1 is the springdoc line adhar-kit-bom manages for
+         the servlet templates; move them together. -->
+    <dependency>
+      <groupId>org.springdoc</groupId>
+      <artifactId>springdoc-openapi-starter-webflux-ui</artifactId>
+      <version>3.2.1</version>
+    </dependency>
     <!-- Serves /actuator/prometheus for the platform's PodMonitor. -->
     <dependency>
       <groupId>io.micrometer</groupId>
@@ -192,6 +203,35 @@
 
   <build>
     <plugins>
+      <!-- The contract on the classpath, served at /openapi.yaml for Swagger UI
+           (springdoc.swagger-ui.url) and anyone who asks the running gateway. A
+           copy made at build time, so api/openapi.yaml stays the one source.
+           Nothing is generated from it here: the operations it describes under
+           the route path are the routes in application.yaml, not controllers. -->
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-resources-plugin</artifactId>
+        <executions>
+          <execution>
+            <id>serve-api-contract</id>
+            <phase>generate-resources</phase>
+            <goals>
+              <goal>copy-resources</goal>
+            </goals>
+            <configuration>
+              <outputDirectory>${project.build.outputDirectory}/static</outputDirectory>
+              <resources>
+                <resource>
+                  <directory>${project.basedir}/api</directory>
+                  <includes>
+                    <include>openapi.yaml</include>
+                  </includes>
+                </resource>
+              </resources>
+            </configuration>
+          </execution>
+        </executions>
+      </plugin>
       <!-- Produces the executable jar buildpacks turn into the image. -->
       <plugin>
         <groupId>org.springframework.boot</groupId>

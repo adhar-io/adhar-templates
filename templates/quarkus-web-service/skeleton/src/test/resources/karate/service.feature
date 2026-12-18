@@ -19,3 +19,24 @@ Feature: Service landing page
     And request {}
     When method post
     Then status 405
+{%- if values.withAuth %}
+
+  Scenario: the landing page stays open without a token
+    * configure headers = null
+    Given path '/'
+    When method get
+    Then status 200
+    And match response.service == '${{ values.name }}'
+
+  Scenario: any other endpoint requires a bearer token
+    * configure headers = null
+    Given path 'no-such-endpoint'
+    When method get
+    Then status 401
+
+  Scenario: a token the service cannot verify is rejected
+    * configure headers = { Authorization: 'Bearer eyJhbGciOiJSUzI1NiJ9.eyJzdWIiOiJ4In0.c2lnbmF0dXJl' }
+    Given path 'no-such-endpoint'
+    When method get
+    Then status 401
+{%- endif %}

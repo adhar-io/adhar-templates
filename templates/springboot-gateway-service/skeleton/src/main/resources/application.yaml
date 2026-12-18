@@ -135,6 +135,15 @@ spring:
       # password"): the gateway authenticates bearer tokens or nobody.
       - org.springframework.boot.security.autoconfigure.ReactiveUserDetailsServiceAutoConfiguration
 
+# API documentation, from the contract rather than the code: the build copies
+# api/openapi.yaml to /openapi.yaml (pom.xml), and Swagger UI at
+# /swagger-ui.html shows that file. springdoc's own /v3/api-docs (what it can
+# derive from the gateway's few controllers) stays on only because Swagger UI
+# needs the module; it needs a token like every other path.
+springdoc:
+  swagger-ui:
+    url: /openapi.yaml
+
 server:
   port: ${PORT:8080}
   # HTTP/1.1 and cleartext HTTP/2 on the same port.

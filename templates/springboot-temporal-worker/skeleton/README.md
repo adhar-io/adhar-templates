@@ -43,6 +43,13 @@ t workflow signal --workflow-id order-1 --name cancelOrder --input '{"reason":"c
 Open <http://localhost:8233> to watch each run's history. Locally you hold
 Temporal *write* yourself; on the platform nobody does (see below).
 
+While the worker runs, the **Arconia Dev UI** at <http://localhost:8080/a/dev>
+shows its configuration properties and where each value came from (the
+`spring.temporal.*` and `adhar.temporal.*` settings in effect), the loggers
+(raise `io.temporal` to DEBUG live), the log stream and the auto-configurations.
+It answers only requests to localhost and is never in the image: the
+dependency is optional, so the packaged jar leaves it out.
+
 ## Tests
 
 `mvn verify` runs what app-ci runs:

@@ -55,6 +55,26 @@
       <optional>true</optional>
     </dependency>
 
+    <!-- Arconia Dev UI (https://docs.arconia.io/arconia/latest/dev-ui/): a
+         development console at http://localhost:8080/a/dev while the worker
+         runs from `mvn spring-boot:run` - configuration properties and where
+         each value came from, live log levels, the log stream and
+         auto-configurations. It answers only requests to localhost (the dev
+         container forwards the port to it). Runtime and optional, so the
+         repackaged jar the image is built from leaves it out: nothing of it
+         reaches dev, test or prod. Arconia 0.34+ is built on Spring Boot 4.2,
+         the line adhar-kit-parent 0.1.0 manages: move it with the kit's Spring
+         Boot minor. Versioned here rather than through arconia-bom, which would
+         also re-manage libraries the worker ships (datasource-micrometer,
+         datasource-proxy). -->
+    <dependency>
+      <groupId>io.arconia</groupId>
+      <artifactId>arconia-dev</artifactId>
+      <version>0.35.0</version>
+      <scope>runtime</scope>
+      <optional>true</optional>
+    </dependency>
+
     <dependency>
       <groupId>org.springframework.boot</groupId>
       <artifactId>spring-boot-starter-test</artifactId>
