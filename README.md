@@ -367,6 +367,7 @@ adhar-templates/
             ├── mkdocs.yml, docs/   # TechDocs: overview, architecture, operations
             ├── perf/               # k6 load test + Performance Center gate
             ├── <app source>
+            ├── preview/            # what a pull request labelled `preview` deploys (web templates)
             ├── compose.yaml        # local dependencies (Spring Boot web, gateway and batch templates)
             ├── .devcontainer/      # development container: toolchain, platform tools, app-ci's gates
             ├── .vscode/            # extensions.json: VS Code / code-server extensions

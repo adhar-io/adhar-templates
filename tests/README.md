@@ -127,6 +127,12 @@ resolution (`kit_artifacts_test.ts`; this happened with `adhar-kit-temporal`).
   interfaces from `api/openapi.yaml`, has an operation without a tag, or a tag
   whose `<Tag>Api` nothing implements; or shows in Swagger UI anything but the
   committed file (`dev_experience_test.ts`).
+- has a `deploy/base/httproute.yaml` and no `preview/kustomization.yaml` (the
+  pull-request preview; `agent-service` is the one exception), or whose preview
+  deploys what only a lasting environment has (autoscaler, disruption budget,
+  alerts, monitors, resilience suite, workflow templates, database backups), sets
+  the namespace or image the platform sets, or binds a RoleBinding to the dev
+  environment's ServiceAccount (`preview_overlay_test.ts`).
 
 It also runs the shared `app-ci.sh` with stand-ins for `gitleaks` and `trivy`
 (`lib/app-ci-gates.sh`) and fails when its scanner gates stop calling them the

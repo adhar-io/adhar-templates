@@ -1,0 +1,77 @@
+# A preview of ONE pull request: this application as its branch would run it, in a
+# namespace of its own that exists while the pull request is open (ADR-0017).
+#
+# Label a pull request `preview`. app-ci builds its head commit, and the platform
+# deploys this directory at that commit, at
+#   https://<organisation>--<repository>-pr-<number>.<platform domain>
+# (repositories of the platform's own organisation: <repository>-pr-<number>.<…>).
+# Closing the pull request, or removing the label, deletes all of it. Deleting
+# this directory from the default branch opts the repository out.
+#
+# The namespace, the image tag and the hostname are set by the platform. What is
+# left out here is what only a lasting environment has.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ../deploy/base
+patches:
+  - target: {kind: Rollout, name: "${{ values.name }}"}
+    patch: |-
+      - op: replace
+        path: /spec/replicas
+        value: 1
+  # The environment's name, for telemetry (deploy/base/rollout.yaml). The
+  # `test` op fails the build if the base's env order ever moves it.
+  - target: {kind: Rollout, name: "${{ values.name }}"}
+    patch: |-
+      - op: test
+        path: /spec/template/spec/containers/0/env/1/name
+        value: APP_ENVIRONMENT
+      - op: replace
+        path: /spec/template/spec/containers/0/env/1
+        value: {name: APP_ENVIRONMENT, value: preview}
+  # One replica, judged by nobody: no autoscaler or disruption budget, no alerts,
+  # no load or chaos tests, no share in the application's metrics and scorecard.
+  - target: {kind: HorizontalPodAutoscaler}
+    patch: |-
+      $patch: delete
+      apiVersion: autoscaling/v2
+      kind: HorizontalPodAutoscaler
+      metadata: {name: unused}
+  - target: {kind: PodDisruptionBudget}
+    patch: |-
+      $patch: delete
+      apiVersion: policy/v1
+      kind: PodDisruptionBudget
+      metadata: {name: unused}
+  - target: {kind: PrometheusRule}
+    patch: |-
+      $patch: delete
+      apiVersion: monitoring.coreos.com/v1
+      kind: PrometheusRule
+      metadata: {name: unused}
+  - target: {kind: PodMonitor}
+    patch: |-
+      $patch: delete
+      apiVersion: monitoring.coreos.com/v1
+      kind: PodMonitor
+      metadata: {name: unused}
+  - target: {kind: ConfigMap, labelSelector: "adhar.io/resilience-suite=true"}
+    patch: |-
+      $patch: delete
+      apiVersion: v1
+      kind: ConfigMap
+      metadata: {name: unused}
+{%- if values.withDatabase %}
+  # An empty database of its own, gone with the preview and never backed up.
+  - target: {group: postgresql.cnpg.io, kind: Cluster}
+    patch: |-
+      - op: remove
+        path: /spec/backup
+  - target: {group: postgresql.cnpg.io, kind: ScheduledBackup}
+    patch: |-
+      $patch: delete
+      apiVersion: postgresql.cnpg.io/v1
+      kind: ScheduledBackup
+      metadata: {name: unused}
+{%- endif %}
